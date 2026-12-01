@@ -1019,24 +1019,29 @@ function renderDashboard(c){
   // Company vs project context
   const companyName=currentProject?.company_name||currentProject?.full_name?.split(' – ')?.[0]||'';
   const projectName=currentProject?.name||'';
-  // 3D pie — returns a canvas id; actual draw happens after innerHTML inject
+  // 3D pie — returns canvas+dot-legend HTML; draw queued for after inject
   let _3dPieQueue=[];
-  function pie3D(id,vals,colors,size=120){
+  function pie3D(id,vals,colors,labels,size=170){
     _3dPieQueue.push({id,vals,colors,size});
-    return`<canvas id="${id}" width="${size}" height="${size}" style="flex-shrink:0;display:block"></canvas>`;
+    const tot=vals.reduce((a,b)=>a+b,0)||1;
+    const dots=labels.map((l,i)=>`<div style="display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text2);white-space:nowrap"><span style="width:7px;height:7px;border-radius:50%;background:${colors[i]};flex-shrink:0;display:inline-block"></span>${l} <b style="color:${colors[i]}">${vals[i]}</b></div>`).join('');
+    return`<div style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%">
+      <canvas id="${id}" width="${size}" height="${Math.round(size*0.78)}" style="display:block;max-width:100%"></canvas>
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px">${dots}</div>
+    </div>`;
   }
   function draw3DPies(){
     _3dPieQueue.forEach(({id,vals,colors,size})=>{
       const canvas=document.getElementById(id);
       if(!canvas)return;
       const ctx=canvas.getContext('2d');
-      const W=size,H=size;
+      const W=canvas.width,H=canvas.height;
       ctx.clearRect(0,0,W,H);
-      const cx=W/2,cy=H/2-2;
-      const rx=W*0.40;
-      const ry=rx*0.52; // more upright tilt
-      const depth=20;
-      const gap=0.016;
+      const depth=16;
+      const rx=W*0.42;
+      const ry=rx*0.72; // face viewer — near-upright
+      const cx=W/2, cy=H/2-depth/2;
+      const gap=0.015;
       const tot=vals.reduce((a,b)=>a+b,0)||1;
       const slices=[];
       let start=-Math.PI/2;
@@ -1049,17 +1054,15 @@ function renderDashboard(c){
         const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
         return`rgb(${Math.max(0,r-amt)},${Math.max(0,g-amt)},${Math.max(0,b-amt)})`;
       };
-      // side walls
+      // side walls back-to-front
       [...slices].sort((a,b)=>Math.sin(b.mid)-Math.sin(a.mid)).forEach(s=>{
         if(s.sweep<=0)return;
-        const sc=darken(s.color,50);
-        // arc wall
         ctx.beginPath();
         ctx.ellipse(cx,cy+depth,rx,ry,0,s.start,s.start+s.sweep);
         ctx.lineTo(cx+rx*Math.cos(s.start+s.sweep),cy+ry*Math.sin(s.start+s.sweep));
         ctx.ellipse(cx,cy,rx,ry,0,s.start+s.sweep,s.start,true);
         ctx.closePath();
-        ctx.fillStyle=sc;ctx.fill();
+        ctx.fillStyle=darken(s.color,50);ctx.fill();
       });
       // top faces
       slices.forEach(s=>{
@@ -1069,28 +1072,28 @@ function renderDashboard(c){
         ctx.ellipse(cx,cy,rx,ry,0,s.start,s.start+s.sweep);
         ctx.closePath();
         ctx.fillStyle=s.color;ctx.fill();
-        ctx.strokeStyle='#0D0D0D';ctx.lineWidth=1.2;ctx.stroke();
+        ctx.strokeStyle='#0D0D0D';ctx.lineWidth=1;ctx.stroke();
       });
-      // labels
+      // labels inside (pct + count)
       slices.forEach(s=>{
-        if(s.sweep<0.2)return;
+        if(s.sweep<0.22)return;
         const pct=Math.round(s.v/tot*100);
-        const lx=cx+rx*0.60*Math.cos(s.mid);
-        const ly=cy+ry*0.60*Math.sin(s.mid);
+        const lx=cx+rx*0.58*Math.cos(s.mid);
+        const ly=cy+ry*0.58*Math.sin(s.mid);
         ctx.save();
-        ctx.shadowColor='rgba(0,0,0,0.7)';ctx.shadowBlur=3;
+        ctx.shadowColor='rgba(0,0,0,0.75)';ctx.shadowBlur=4;
         ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.font='bold 11px Inter,sans-serif';ctx.fillStyle='#fff';
-        ctx.fillText(`${pct}%`,lx,ly-5);
-        ctx.font='9px Inter,sans-serif';ctx.fillStyle='rgba(255,255,255,.85)';
-        ctx.fillText(s.v,lx,ly+6);
+        ctx.font='bold 12px Inter,sans-serif';ctx.fillStyle='#fff';
+        ctx.fillText(`${pct}%`,lx,ly-6);
+        ctx.font='10px Inter,sans-serif';ctx.fillStyle='rgba(255,255,255,.9)';
+        ctx.fillText(s.v,lx,ly+7);
         ctx.restore();
       });
     });
     _3dPieQueue=[];
   }
-  const statusDonut=pie3D('pie3d-status',[open,inProg,pendVer,closed],['#D85A30','#F59E0B','#2E7DD6','#22C55E']);
-  const sevDonut=pie3D('pie3d-sev',[sevHigh,sevMed,sevLow],['#f87171','#F59E0B','#22C55E']);
+  const statusDonut=pie3D('pie3d-status',[open,inProg,pendVer,closed],['#D85A30','#F59E0B','#2E7DD6','#22C55E'],['Open','In Progress','Pending','Closed']);
+  const sevDonut=pie3D('pie3d-sev',[sevHigh,sevMed,sevLow],['#f87171','#F59E0B','#22C55E'],['High','Medium','Low']);
 
   const kpiCards=[
     {label:'Total Flags',val:total,color:'var(--brand)',sub:`${todayObs} logged today`,icon:'⚑'},
@@ -1152,36 +1155,18 @@ function renderDashboard(c){
   <!-- ANALYTICS GRID: status+severity left, recent obs right on desktop -->
   <div class="dash-main" style="display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px">
 
-    <!-- Left col: donuts side by side -->
+    <!-- Left col: 3D pies side by side, full width, no side legend -->
     <div class="card" style="padding:16px">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-        <!-- Status donut -->
-        <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:12px">By Status</div>
-          <div style="display:flex;align-items:center;gap:12px">
-            ${statusDonut}
-            <div style="flex:1;min-width:0">
-              ${[['Open',open,'#D85A30'],['In Progress',inProg,'#F59E0B'],['Pending',pendVer,'#2E7DD6'],['Closed',closed,'#22C55E']].map(([l,n,col])=>`
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px">
-                <div style="display:flex;align-items:center;gap:5px"><span style="width:7px;height:7px;border-radius:50%;background:${col};flex-shrink:0;display:inline-block"></span>${l}</div>
-                <b style="color:${col}">${n}</b>
-              </div>`).join('')}
-            </div>
-          </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <!-- Status pie -->
+        <div style="display:flex;flex-direction:column;align-items:center">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:10px;align-self:flex-start">By Status</div>
+          ${statusDonut}
         </div>
-        <!-- Severity donut -->
-        <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:12px">By Severity</div>
-          <div style="display:flex;align-items:center;gap:12px">
-            ${sevDonut}
-            <div style="flex:1;min-width:0">
-              ${[['High',sevHigh,'#f87171'],['Medium',sevMed,'#F59E0B'],['Low',sevLow,'#22C55E']].map(([l,n,col])=>`
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px">
-                <div style="display:flex;align-items:center;gap:5px"><span style="width:7px;height:7px;border-radius:50%;background:${col};flex-shrink:0;display:inline-block"></span>${l}</div>
-                <b style="color:${col}">${n}</b>
-              </div>`).join('')}
-            </div>
-          </div>
+        <!-- Severity pie -->
+        <div style="display:flex;flex-direction:column;align-items:center">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:10px;align-self:flex-start">By Severity</div>
+          ${sevDonut}
         </div>
       </div>
     </div>
