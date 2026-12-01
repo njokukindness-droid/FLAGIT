@@ -47,7 +47,7 @@ button{cursor:pointer}
 .error-box{font-size:13px;color:var(--red);background:var(--red-lt);border-radius:7px;padding:8px 12px;margin-bottom:12px;display:none}
 .success-box{font-size:13px;color:var(--green);background:var(--green-lt);border-radius:7px;padding:8px 12px;margin-bottom:12px;display:none}
 .wordmark{font-size:26px;font-weight:900;letter-spacing:-.5px;color:var(--brand)}.wordmark span{color:var(--text2)}
-.logo-icon{width:56px;height:56px;border-radius:16px;background:var(--brand);display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
+.logo-icon{width:72px;height:72px;border-radius:20px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;background:transparent}
 .otp-row{display:flex;gap:8px;justify-content:center;margin-bottom:16px}.otp-input{width:46px;height:54px;border:1px solid var(--border);border-radius:8px;text-align:center;font-size:24px;outline:none;background:var(--surface2);color:var(--text)}
 .otp-input:focus{border-color:var(--brand)}
 .owner-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center;padding:24px}
@@ -141,7 +141,27 @@ button{cursor:pointer}
   <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(216,90,48,0.08) 0%,transparent 60%),#0D0D0D">
     <div style="width:100%;max-width:400px">
       <div style="text-align:center;margin-bottom:24px">
-        <div class="logo-icon" onclick="handleOwnerTap()" style="cursor:default"><svg width="30" height="30" viewBox="0 0 30 30" fill="none"><path d="M6 4h14l-4 7 4 7H6V4z" fill="#0D0D0D"/><rect x="4" y="4" width="3" height="22" rx="1.5" fill="#0D0D0D" opacity=".7"/></svg></div>
+        <div class="logo-icon" onclick="handleOwnerTap()" style="cursor:default">
+          <!-- FLAGIT hard hat logo -->
+          <svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Hat brim shadow -->
+            <ellipse cx="36" cy="52" rx="28" ry="5" fill="rgba(0,0,0,0.18)"/>
+            <!-- Brim -->
+            <rect x="8" y="47" width="56" height="7" rx="3.5" fill="#C0392B"/>
+            <!-- Dome of hat -->
+            <path d="M14 48 C14 28 22 16 36 14 C50 16 58 28 58 48 Z" fill="#E74C3C"/>
+            <!-- Dome highlight -->
+            <path d="M22 36 C22 26 28 19 36 17 C30 20 26 28 25 38Z" fill="rgba(255,255,255,0.18)"/>
+            <!-- Dome top shine -->
+            <ellipse cx="42" cy="22" rx="5" ry="3" fill="rgba(255,255,255,0.22)" transform="rotate(-20 42 22)"/>
+            <!-- Strap slot indent -->
+            <rect x="30" y="47" width="12" height="4" rx="2" fill="#A93226"/>
+            <!-- Flag pole -->
+            <rect x="38" y="20" width="2.2" height="16" rx="1" fill="#fff"/>
+            <!-- Flag -->
+            <path d="M40.2 20 L50 23.5 L40.2 27 Z" fill="#fff"/>
+          </svg>
+        </div>
         <div class="wordmark">FLAG<span>IT</span></div>
         <div style="font-size:12px;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;margin-top:2px">HSE Observation Platform</div>
       </div>
@@ -213,7 +233,7 @@ button{cursor:pointer}
   <!-- Mobile top bar (hidden on desktop) -->
   <div class="top-bar">
     <div style="display:flex;align-items:center;gap:8px">
-      <svg width="20" height="20" viewBox="0 0 30 30" fill="none"><path d="M6 4h14l-4 7 4 7H6V4z" fill="var(--brand)"/><rect x="4" y="4" width="3" height="22" rx="1.5" fill="var(--brand-dk)"/></svg>
+      <svg width="24" height="22" viewBox="0 0 72 66" fill="none"><ellipse cx="36" cy="58" rx="28" ry="4" fill="rgba(0,0,0,0.2)"/><rect x="8" y="52" width="56" height="7" rx="3.5" fill="#C0392B"/><path d="M14 53 C14 33 22 21 36 19 C50 21 58 33 58 53Z" fill="#E74C3C"/><rect x="30" y="52" width="12" height="4" rx="2" fill="#A93226"/><rect x="38" y="25" width="2" height="14" rx="1" fill="#fff"/><path d="M40 25 L49 28 L40 31Z" fill="#fff"/></svg>
       <span class="wordmark" style="font-size:18px">FLAG<span>IT</span></span>
       <span class="pill" id="top-project-pill">No project</span>
       <img id="top-project-logo" src="" alt="Company logo" style="display:none;max-height:28px;max-width:90px;object-fit:contain;border-radius:4px;background:#fff;padding:3px 6px;border:1px solid var(--border)" />
@@ -232,7 +252,7 @@ button{cursor:pointer}
     <!-- Desktop sidebar header -->
     <div class="nav-logo" style="display:none;flex-direction:column;padding:16px 18px 12px;border-bottom:1px solid var(--border);margin-bottom:8px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-        <svg width="20" height="20" viewBox="0 0 30 30" fill="none"><path d="M6 4h14l-4 7 4 7H6V4z" fill="var(--brand)"/><rect x="4" y="4" width="3" height="22" rx="1.5" fill="var(--brand-dk)"/></svg>
+        <svg width="22" height="20" viewBox="0 0 72 66" fill="none"><ellipse cx="36" cy="58" rx="28" ry="4" fill="rgba(0,0,0,0.2)"/><rect x="8" y="52" width="56" height="7" rx="3.5" fill="#C0392B"/><path d="M14 53 C14 33 22 21 36 19 C50 21 58 33 58 53Z" fill="#E74C3C"/><rect x="30" y="52" width="12" height="4" rx="2" fill="#A93226"/><rect x="38" y="25" width="2" height="14" rx="1" fill="#fff"/><path d="M40 25 L49 28 L40 31Z" fill="#fff"/></svg>
         <span class="wordmark" style="font-size:17px">FLAG<span>IT</span></span>
       </div>
       <!-- Company label -->
@@ -889,8 +909,11 @@ async function loadNotifications(){
 
 function setView(v){
   currentView=v;
-  // Stop dashboard ticker when leaving dashboard
-  if(v!=='dashboard'&&window._dashTickerTimer){ clearInterval(window._dashTickerTimer); window._dashTickerTimer=null; }
+  // Stop dashboard ticker + clock when leaving dashboard
+  if(v!=='dashboard'){
+    if(window._dashTickerTimer){ clearInterval(window._dashTickerTimer); window._dashTickerTimer=null; }
+    if(window._dashClockTimer){ clearInterval(window._dashClockTimer); window._dashClockTimer=null; }
+  }
   ['feed','dashboard','notifications','members','reportsettings','trainit'].forEach(k=>{ const el=document.getElementById('nav-'+k); if(el) el.classList.toggle('active',k===v); });
   selectedObservation=null;
   document.getElementById('fab-btn').style.display=v==='feed'?'flex':'none';
@@ -1026,7 +1049,22 @@ function renderDashboard(c){
       <div style="font-size:20px;font-weight:800;letter-spacing:-.4px;line-height:1.1">${esc(projectName)}</div>
       <div style="font-size:12px;color:var(--text2);margin-top:3px">HSE Dashboard · ${new Date().toLocaleDateString('en-GB',{weekday:'short',year:'numeric',month:'short',day:'numeric'})}</div>
     </div>
-    ${myProjects.length>1?`<button class="btn btn-ghost" style="padding:7px 12px;font-size:12px;white-space:nowrap" onclick="document.getElementById('project-switcher-btn')?.click()">Switch project ↕</button>`:''}
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <!-- Live clock -->
+      <div style="text-align:right">
+        <div id="dash-clock" style="font-size:22px;font-weight:800;letter-spacing:-.5px;line-height:1;font-variant-numeric:tabular-nums">--:--</div>
+        <div id="dash-clock-sec" style="font-size:11px;color:var(--text2);text-align:right">--</div>
+      </div>
+      <!-- Weather widget -->
+      <div id="dash-weather" style="display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px;min-width:110px">
+        <span id="dash-wx-icon" style="font-size:22px">⟳</span>
+        <div>
+          <div id="dash-wx-temp" style="font-size:16px;font-weight:800;line-height:1">—°C</div>
+          <div id="dash-wx-desc" style="font-size:10px;color:var(--text2);line-height:1.3">Locating…</div>
+        </div>
+      </div>
+      ${myProjects.length>1?`<button class="btn btn-ghost" style="padding:7px 12px;font-size:12px;white-space:nowrap" onclick="document.getElementById('project-switcher-btn')?.click()">Switch project ↕</button>`:''}
+    </div>
   </div>
 
   <!-- KPI ROW: 2-col mobile, 3-col tablet, 6-col desktop -->
@@ -1153,6 +1191,90 @@ function renderDashboard(c){
   }
   // Start departure-board ticker
   if(recent.length) startDashTicker(recent);
+  // Start live clock
+  startDashClock();
+  // Load weather (device location → open-meteo)
+  loadDashWeather();
+}
+
+// ── DASHBOARD CLOCK ───────────────────────────────────
+function startDashClock(){
+  if(window._dashClockTimer) clearInterval(window._dashClockTimer);
+  function tick(){
+    const cl=document.getElementById('dash-clock');
+    const cs=document.getElementById('dash-clock-sec');
+    if(!cl) { clearInterval(window._dashClockTimer); return; }
+    const now=new Date();
+    const h=String(now.getHours()).padStart(2,'0');
+    const m=String(now.getMinutes()).padStart(2,'0');
+    const s=String(now.getSeconds()).padStart(2,'0');
+    const ampm=now.getHours()>=12?'PM':'AM';
+    cl.textContent=`${h}:${m}`;
+    if(cs) cs.textContent=`${s}s · ${ampm}`;
+  }
+  tick();
+  window._dashClockTimer=setInterval(tick,1000);
+}
+
+// ── DASHBOARD WEATHER ─────────────────────────────────
+const _wxCodeMap={
+  0:['☀️','Clear'],1:['🌤','Mostly Clear'],2:['⛅','Partly Cloudy'],3:['☁️','Overcast'],
+  45:['🌫','Foggy'],48:['🌫','Icy Fog'],
+  51:['🌦','Light Drizzle'],53:['🌦','Drizzle'],55:['🌧','Heavy Drizzle'],
+  61:['🌧','Light Rain'],63:['🌧','Rain'],65:['🌧','Heavy Rain'],
+  71:['🌨','Light Snow'],73:['🌨','Snow'],75:['❄️','Heavy Snow'],
+  80:['🌦','Showers'],81:['🌧','Heavy Showers'],82:['⛈','Violent Showers'],
+  95:['⛈','Thunderstorm'],96:['⛈','Thunder+Hail'],99:['⛈','Severe Thunder'],
+};
+let _wxCache=null, _wxCacheTime=0;
+async function loadDashWeather(){
+  const wxIcon=document.getElementById('dash-wx-icon');
+  const wxTemp=document.getElementById('dash-wx-temp');
+  const wxDesc=document.getElementById('dash-wx-desc');
+  if(!wxIcon||!wxTemp||!wxDesc) return;
+  // Use cached data if less than 10 minutes old
+  if(_wxCache&&Date.now()-_wxCacheTime<600000){
+    applyWeather(_wxCache,wxIcon,wxTemp,wxDesc); return;
+  }
+  function fetchWeather(lat,lon,locLabel){
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weathercode,windspeed_10m&wind_speed_unit=kmh&timezone=auto`;
+    fetch(url).then(r=>r.json()).then(d=>{
+      const c=d.current;
+      _wxCache={temp:Math.round(c.temperature_2m),code:c.weathercode,wind:Math.round(c.windspeed_10m),loc:locLabel};
+      _wxCacheTime=Date.now();
+      applyWeather(_wxCache,wxIcon,wxTemp,wxDesc);
+    }).catch(()=>{ if(wxDesc) wxDesc.textContent='Unavailable'; });
+  }
+  function applyWeather(w,ic,te,de){
+    const[icon,label]=_wxCodeMap[w.code]||['🌡','Unknown'];
+    ic.textContent=icon;
+    te.textContent=`${w.temp}°C`;
+    de.textContent=`${label} · ${w.wind} km/h\n${w.loc}`;
+    de.style.whiteSpace='pre-line';
+  }
+  // Try geolocation first
+  if(navigator.geolocation){
+    wxDesc.textContent='Locating…';
+    navigator.geolocation.getCurrentPosition(
+      pos=>{
+        const {latitude:lat,longitude:lon}=pos.coords;
+        // Reverse-geocode city name via nominatim
+        fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`)
+          .then(r=>r.json())
+          .then(geo=>{
+            const city=geo?.address?.city||geo?.address?.town||geo?.address?.suburb||geo?.address?.county||'Your location';
+            fetchWeather(lat,lon,city);
+          })
+          .catch(()=>fetchWeather(lat,lon,'Your location'));
+      },
+      ()=>{ // Denied — fall back to Abu Dhabi (ICAD area)
+        fetchWeather(24.4539,54.3773,'Abu Dhabi');
+      },
+      {timeout:8000}
+    );
+  } else {
+    fetchWeather(24.4539,54.3773,'Abu Dhabi');
+  }
 }
 
 // ── DEPARTURE-BOARD TICKER ─────────────────────────────
