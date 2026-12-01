@@ -108,6 +108,7 @@ button{cursor:pointer}
 .presence-online{background:var(--green);box-shadow:0 0 0 0 rgba(34,197,94,0.5);animation:pulse-green 1.5s infinite}
 .presence-offline{background:#374151}
 @keyframes pulse-green{0%{box-shadow:0 0 0 0 rgba(34,197,94,0.5)}70%{box-shadow:0 0 0 6px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+@keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
 </style>
 </head>
 <body>
@@ -888,6 +889,8 @@ async function loadNotifications(){
 
 function setView(v){
   currentView=v;
+  // Stop dashboard ticker when leaving dashboard
+  if(v!=='dashboard'&&window._dashTickerTimer){ clearInterval(window._dashTickerTimer); window._dashTickerTimer=null; }
   ['feed','dashboard','notifications','members','reportsettings','trainit'].forEach(k=>{ const el=document.getElementById('nav-'+k); if(el) el.classList.toggle('active',k===v); });
   selectedObservation=null;
   document.getElementById('fab-btn').style.display=v==='feed'?'flex':'none';
@@ -993,7 +996,7 @@ function renderDashboard(c){
   // Company vs project context
   const companyName=currentProject?.company_name||currentProject?.full_name?.split(' – ')?.[0]||'';
   const projectName=currentProject?.name||'';
-  function donut(vals,colors,size=76,stroke=13){
+  function donut(vals,colors,size=110,stroke=18){
     const tot=vals.reduce((a,b)=>a+b,0)||1;
     let off=0;const r=(size-stroke)/2;const circ=2*Math.PI*r;
     const segs=vals.map((v,i)=>{
@@ -1001,7 +1004,7 @@ function renderDashboard(c){
       const seg=`<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${colors[i]}" stroke-width="${stroke}" stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" stroke-linecap="butt" transform="rotate(-90 ${size/2} ${size/2})"/>`;
       off+=dash;return seg;
     });
-    return`<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${segs.join('')}</svg>`;
+    return`<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex-shrink:0">${segs.join('')}</svg>`;
   }
   const statusDonut=donut([open,inProg,pendVer,closed],['#D85A30','#F59E0B','#2E7DD6','#22C55E']);
   const sevDonut=donut([sevHigh,sevMed,sevLow],['#f87171','#F59E0B','#22C55E']);
@@ -1085,32 +1088,23 @@ function renderDashboard(c){
       </div>
     </div>
 
-    <!-- Right col: recent observations table -->
-    <div class="card" style="padding:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2)">Recent Observations</div>
+    <!-- Right col: live departure-board ticker -->
+    <div class="card" style="padding:16px;display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2)">Live Feed</div>
+          <span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#22C55E;font-weight:600"><span style="width:6px;height:6px;border-radius:50%;background:#22C55E;animation:livePulse 1.4s infinite"></span>LIVE</span>
+        </div>
         <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px" onclick="setView('feed')">View all →</button>
       </div>
-      ${recent.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
-        <thead><tr style="color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border)">
-          <th style="text-align:left;padding:0 8px 8px 0">Category</th>
-          <th style="text-align:left;padding:0 8px 8px 0">Location</th>
-          <th style="text-align:left;padding:0 8px 8px 0">Sev</th>
-          <th style="text-align:left;padding:0 8px 8px 0">Status</th>
-          <th style="text-align:left;padding:0 0 8px 0">Date</th>
-        </tr></thead>
-        <tbody>${recent.map(o=>{
-          const sevColor=o.severity==='High'?'#f87171':o.severity==='Medium'?'#F59E0B':'#22C55E';
-          const statColor=o.status==='Open'?'var(--brand)':o.status==='Closed'?'#22C55E':o.status==='In Progress'?'#F59E0B':'#2E7DD6';
-          return`<tr style="border-bottom:1px solid var(--border);cursor:pointer" onclick="openObservation('${o.id}')">
-            <td style="padding:8px 8px 8px 0;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.category||'—')}</td>
-            <td style="padding:8px 8px 8px 0;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)">${esc(o.location||'—')}</td>
-            <td style="padding:8px 8px 8px 0"><span style="font-size:10px;font-weight:800;color:${sevColor}">${(o.severity||'—').slice(0,3).toUpperCase()}</span></td>
-            <td style="padding:8px 8px 8px 0"><span style="font-size:10px;font-weight:700;color:${statColor}">${o.status==='In Progress'?'In Prog':o.status||'—'}</span></td>
-            <td style="padding:8px 0;color:var(--text2);white-space:nowrap;font-size:11px">${formatDate(o.created_at)}</td>
-          </tr>`;}).join('')}</tbody>
-      </table></div>`:
-      '<div style="font-size:13px;color:var(--text2);padding:20px 0;text-align:center">No observations yet. Tap + to log the first one.</div>'}
+      <!-- Column headers -->
+      <div style="display:grid;grid-template-columns:2fr 2fr 1fr 1.2fr;gap:0;padding:0 0 6px 0;border-bottom:1px solid var(--border);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text2)">
+        <span>Category</span><span>Location</span><span>Sev</span><span>Status</span>
+      </div>
+      <!-- Ticker window -->
+      <div id="dash-ticker" style="flex:1;overflow:hidden;position:relative;min-height:220px">
+        ${recent.length?'<div style="font-size:12px;color:var(--text2);padding:16px 0;text-align:center">Loading feed…</div>':'<div style="font-size:13px;color:var(--text2);padding:20px 0;text-align:center">No observations yet. Tap + to log the first one.</div>'}
+      </div>
     </div>
   </div>
 
@@ -1156,6 +1150,91 @@ function renderDashboard(c){
     if(main) main.style.gridTemplateColumns='1fr 1.4fr';
     const bottom=c.querySelector('.dash-bottom');
     if(bottom) bottom.style.gridTemplateColumns='1fr 1fr';
+  }
+  // Start departure-board ticker
+  if(recent.length) startDashTicker(recent);
+}
+
+// ── DEPARTURE-BOARD TICKER ─────────────────────────────
+function startDashTicker(rows){
+  const el=document.getElementById('dash-ticker');
+  if(!el||!rows.length) return;
+  // Clear any previous ticker
+  if(window._dashTickerTimer) clearInterval(window._dashTickerTimer);
+
+  const ROW_H=36; // px per row
+  const VISIBLE=6; // rows visible at once
+  const INTERVAL=2800; // ms per flip
+  let idx=0; // top row index into rows[]
+
+  function sevColor(s){return s==='High'?'#f87171':s==='Medium'?'#F59E0B':'#22C55E';}
+  function statColor(s){return s==='Open'?'var(--brand)':s==='Closed'?'#22C55E':s==='In Progress'?'#F59E0B':'#2E7DD6';}
+  function statLabel(s){return s==='In Progress'?'In Prog':s==='Pending Verification'?'Pending':s||'—';}
+
+  function buildRow(o, animClass){
+    const sc=sevColor(o.severity); const stc=statColor(o.status);
+    const div=document.createElement('div');
+    div.className='ticker-row '+animClass;
+    div.style.cssText=`display:grid;grid-template-columns:2fr 2fr 1fr 1.2fr;gap:0;height:${ROW_H}px;align-items:center;border-bottom:1px solid var(--border);cursor:pointer;font-size:12px`;
+    div.onclick=()=>openObservation(o.id);
+    div.innerHTML=`
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px">${esc(o.category||'—')}</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px;color:var(--text2)">${esc(o.location||'—')}</span>
+      <span style="font-size:10px;font-weight:800;color:${sc}">${(o.severity||'—').slice(0,3).toUpperCase()}</span>
+      <span style="font-size:10px;font-weight:700;color:${stc}">${statLabel(o.status)}</span>`;
+    return div;
+  }
+
+  function render(){
+    el.innerHTML='';
+    for(let i=0;i<VISIBLE;i++){
+      const o=rows[(idx+i)%rows.length];
+      el.appendChild(buildRow(o,''));
+    }
+  }
+
+  function flip(){
+    // Top row slides up and fades out; new row slides in from bottom
+    const rowEls=el.querySelectorAll('.ticker-row');
+    if(!rowEls.length) return;
+    // Animate top row out
+    const top=rowEls[0];
+    top.style.transition='transform .32s cubic-bezier(.4,0,.2,1),opacity .28s ease';
+    top.style.transform='translateY(-'+ROW_H+'px)';
+    top.style.opacity='0';
+    // Slide all others up
+    for(let i=1;i<rowEls.length;i++){
+      rowEls[i].style.transition='transform .32s cubic-bezier(.4,0,.2,1)';
+      rowEls[i].style.transform='translateY(-'+ROW_H+'px)';
+    }
+    // After animation, rebuild with next row appearing at bottom
+    setTimeout(()=>{
+      idx=(idx+1)%rows.length;
+      el.innerHTML='';
+      for(let i=0;i<VISIBLE;i++){
+        const o=rows[(idx+i)%rows.length];
+        const row=buildRow(o,'');
+        if(i===VISIBLE-1){
+          // New row enters from bottom
+          row.style.transform='translateY('+ROW_H+'px)';
+          row.style.opacity='0';
+          el.appendChild(row);
+          requestAnimationFrame(()=>{
+            row.style.transition='transform .32s cubic-bezier(.4,0,.2,1),opacity .3s ease';
+            row.style.transform='translateY(0)';
+            row.style.opacity='1';
+          });
+        } else {
+          el.appendChild(row);
+        }
+      }
+    },340);
+  }
+
+  render();
+  // Only run ticker if more rows than visible
+  if(rows.length>VISIBLE){
+    window._dashTickerTimer=setInterval(flip, INTERVAL);
   }
 }
 
