@@ -229,14 +229,18 @@ button{cursor:pointer}
   <!-- Sidebar (desktop) / Bottom nav (mobile) -->
   <div class="nav">
     <!-- Desktop sidebar header -->
-    <div class="nav-logo" style="display:none;flex-direction:column;padding:20px 20px 8px;border-bottom:1px solid var(--border);margin-bottom:8px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-        <svg width="22" height="22" viewBox="0 0 30 30" fill="none"><path d="M6 4h14l-4 7 4 7H6V4z" fill="var(--brand)"/><rect x="4" y="4" width="3" height="22" rx="1.5" fill="var(--brand-dk)"/></svg>
-        <span class="wordmark" style="font-size:19px">FLAG<span>IT</span></span>
+    <div class="nav-logo" style="display:none;flex-direction:column;padding:16px 18px 12px;border-bottom:1px solid var(--border);margin-bottom:8px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+        <svg width="20" height="20" viewBox="0 0 30 30" fill="none"><path d="M6 4h14l-4 7 4 7H6V4z" fill="var(--brand)"/><rect x="4" y="4" width="3" height="22" rx="1.5" fill="var(--brand-dk)"/></svg>
+        <span class="wordmark" style="font-size:17px">FLAG<span>IT</span></span>
       </div>
-      <div style="font-size:11px;color:var(--text2);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px">Project</div>
-      <span class="pill" id="sidebar-project-pill" style="font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No project</span>
-      <img id="sidebar-project-logo" src="" alt="" style="display:none;max-height:32px;max-width:140px;object-fit:contain;margin-top:10px;border-radius:4px;background:#fff;padding:4px 8px;border:1px solid var(--border)" />
+      <!-- Company label -->
+      <div id="sidebar-company-name" style="font-size:10px;color:var(--text2);font-weight:600;letter-spacing:.07em;text-transform:uppercase;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+      <!-- Project name prominent -->
+      <div id="sidebar-project-name" style="font-size:14px;font-weight:800;color:var(--text);line-height:1.2;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No project</div>
+      <!-- Switcher pill if multiple projects -->
+      <span class="pill" id="sidebar-project-pill" style="font-size:10px;cursor:pointer;display:none;align-self:flex-start">Switch project ↕</span>
+      <img id="sidebar-project-logo" src="" alt="" style="display:none;max-height:28px;max-width:120px;object-fit:contain;margin-top:8px;border-radius:4px;background:#fff;padding:3px 6px;border:1px solid var(--border)" />
     </div>
     <!-- Nav items -->
     <button class="active" id="nav-feed" onclick="setView('feed')">
@@ -830,9 +834,16 @@ function renderTopBar(){
   if(installBtn&&deferredPrompt) installBtn.classList.remove('hidden');
   const pill=document.getElementById('top-project-pill');
   if(myProjects.length>1){ pill.style.cursor='pointer'; pill.onclick=toggleProjectSwitcher; pill.title='Click to switch project'; pill.innerHTML=`${esc(_pillLabel)} ▾`; }
-  // Sidebar project pill
+  // Sidebar: company label + project name + switcher
+  const sCompany=document.getElementById('sidebar-company-name');
+  const sProjName=document.getElementById('sidebar-project-name');
   const sPill=document.getElementById('sidebar-project-pill');
-  if(sPill){ sPill.textContent=_pillLabel; if(myProjects.length>1){sPill.style.cursor='pointer';sPill.onclick=toggleProjectSwitcher;sPill.innerHTML=`${esc(_pillLabel)} ▾`;} }
+  // Derive company name: use company_name field, or the part of full_name before ' – ', or fall back to full_name
+  const _company=currentProject?.company_name||(currentProject?.full_name?.includes(' – ')?currentProject.full_name.split(' – ')[0]:'');
+  const _projName=currentProject?.name||_pillLabel;
+  if(sCompany) sCompany.textContent=_company||'';
+  if(sProjName) sProjName.textContent=_projName;
+  if(sPill){ if(myProjects.length>1){sPill.style.display='flex';sPill.style.cursor='pointer';sPill.onclick=toggleProjectSwitcher;sPill.textContent='Switch project ↕';}else{sPill.style.display='none';} }
   // Sidebar user info
   const sUser=document.getElementById('sidebar-user-info');
   if(sUser) sUser.innerHTML=`<div style="font-weight:600;font-size:12px;margin-bottom:2px">${esc(currentProject?.full_name||currentUser?.email||'')} ${adminBadge}</div><div style="font-size:11px">${esc(currentProject?.role_title||'Team member')}</div>`;
@@ -948,7 +959,6 @@ function renderFeed(c){
 
 // ── DASHBOARD ─────────────────────────────────────────
 function renderDashboard(c){
-  const statuses=['Open','In Progress','Pending Verification','Closed'];
   const total=observations.length;
   const open=observations.filter(o=>o.status==='Open').length;
   const inProg=observations.filter(o=>o.status==='In Progress').length;
@@ -961,175 +971,192 @@ function renderDashboard(c){
   const highRisk=observations.filter(o=>o.severity==='High'&&o.status!=='Closed').length;
   const today=new Date().toDateString();
   const todayObs=observations.filter(o=>new Date(o.created_at).toDateString()===today).length;
-  // Category breakdown
   const catCounts={};
   observations.forEach(o=>{ catCounts[o.category]=(catCounts[o.category]||0)+1; });
   const cats=Object.entries(catCounts).sort((a,b)=>b[1]-a[1]);
-  // Hazard code breakdown
   const hzCounts={};
   observations.forEach(o=>{ if(o.hazard_codes)(o.hazard_codes.split(',').map(h=>h.trim()).filter(Boolean)).forEach(h=>{ hzCounts[h]=(hzCounts[h]||0)+1; }); });
   const hzMax=Math.max(...Object.values(hzCounts),1);
   const hzLabels={A:'Heights',B:'Ladders/Scaffold',C:'Lifting',D:'Mobile Plant',E:'Hot Works',F:'Electrical',G:'Power Tools',H:'Fire/Explosion',I:'Chemicals',J:'Environmental',K:'Access/Egress',L:'Slips/Trips',M:'Manual Handling',N:'Hand Tools',O:'Excavation',P:'Emergency Equip',Q:'PPE',R:'Confined Space',S:'Others'};
-  // Recent 5 obs
-  const recent=[...observations].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,5);
-  // Severity
+  const recent=[...observations].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8);
   const sevHigh=observations.filter(o=>o.severity==='High').length;
   const sevMed=observations.filter(o=>o.severity==='Medium').length;
   const sevLow=observations.filter(o=>o.severity==='Low'||!o.severity).length;
-  // Donut SVG helper
-  function donut(vals,colors,size=80,stroke=14){
+  // Closure rate trend (last 30 days vs prior 30)
+  const now=Date.now();
+  const d30=30*86400000;
+  const obsLast30=observations.filter(o=>now-new Date(o.created_at)<d30);
+  const obsPrior30=observations.filter(o=>{const a=now-new Date(o.created_at);return a>=d30&&a<d30*2;});
+  const closedLast30=obsLast30.filter(o=>o.status==='Closed').length;
+  const closedPrior30=obsPrior30.filter(o=>o.status==='Closed').length;
+  const trendDir=obsLast30.length&&obsPrior30.length?(closedLast30/obsLast30.length>closedPrior30/obsPrior30.length?'↑':'↓'):'';
+  // Company vs project context
+  const companyName=currentProject?.company_name||currentProject?.full_name?.split(' – ')?.[0]||'';
+  const projectName=currentProject?.name||'';
+  function donut(vals,colors,size=76,stroke=13){
     const tot=vals.reduce((a,b)=>a+b,0)||1;
-    let off=0; const r=(size-stroke)/2; const circ=2*Math.PI*r;
+    let off=0;const r=(size-stroke)/2;const circ=2*Math.PI*r;
     const segs=vals.map((v,i)=>{
-      const dash=(v/tot)*circ; const gap=circ-dash;
+      const dash=(v/tot)*circ;const gap=circ-dash;
       const seg=`<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${colors[i]}" stroke-width="${stroke}" stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" stroke-linecap="butt" transform="rotate(-90 ${size/2} ${size/2})"/>`;
-      off+=dash; return seg;
+      off+=dash;return seg;
     });
     return`<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${segs.join('')}</svg>`;
   }
   const statusDonut=donut([open,inProg,pendVer,closed],['#D85A30','#F59E0B','#2E7DD6','#22C55E']);
   const sevDonut=donut([sevHigh,sevMed,sevLow],['#f87171','#F59E0B','#22C55E']);
 
+  const kpiCards=[
+    {label:'Total Flags',val:total,color:'var(--brand)',sub:`${todayObs} logged today`,icon:'⚑'},
+    {label:'Open Issues',val:open,color:'var(--red)',sub:`${highRisk} high risk active`,icon:'⚠'},
+    {label:'In Progress',val:inProg,color:'var(--amber)',sub:`${pendVer} pending verification`,icon:'◎'},
+    {label:'NCRs',val:ncrs,color:'#8B5CF6',sub:`${ncrOpen} open · ${ncrs-ncrOpen} resolved`,icon:'◈'},
+    {label:'Closed',val:closed,color:'var(--green)',sub:`${total?Math.round(closed/total*100):0}% closure rate ${trendDir}`,icon:'✓'},
+    {label:'Photos',val:photos,color:'var(--blue)',sub:`${total?Math.round(photos/total*10)/10:0} avg / observation`,icon:'◉'},
+  ];
+
   c.innerHTML=`
-  <div style="margin-bottom:24px">
-    <div style="font-size:22px;font-weight:800;letter-spacing:-.3px">${esc(currentProject.name)}</div>
-    <div style="font-size:13px;color:var(--text2);margin-top:3px">HSE Dashboard · ${new Date().toLocaleDateString('en-GB',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</div>
+  <!-- PAGE HEADER -->
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px">
+    <div>
+      ${companyName?`<div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:3px">${esc(companyName)}</div>`:''}
+      <div style="font-size:20px;font-weight:800;letter-spacing:-.4px;line-height:1.1">${esc(projectName)}</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:3px">HSE Dashboard · ${new Date().toLocaleDateString('en-GB',{weekday:'short',year:'numeric',month:'short',day:'numeric'})}</div>
+    </div>
+    ${myProjects.length>1?`<button class="btn btn-ghost" style="padding:7px 12px;font-size:12px;white-space:nowrap" onclick="document.getElementById('project-switcher-btn')?.click()">Switch project ↕</button>`:''}
   </div>
 
-  <!-- KPI CARDS ROW -->
-  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px" class="kpi-row">
-    <div class="metric" style="border-left:3px solid var(--brand)">
-      <div class="lbl">Total Flags</div>
-      <div class="val" style="color:var(--text)">${total}</div>
-      <div style="font-size:11px;color:var(--text2);margin-top:4px">${todayObs} logged today</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--red)">
-      <div class="lbl">Open</div>
-      <div class="val" style="color:var(--red)">${open}</div>
-      <div style="font-size:11px;color:var(--text2);margin-top:4px">${highRisk} high risk unresolved</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--amber)">
-      <div class="lbl">NCRs</div>
-      <div class="val" style="color:var(--amber)">${ncrs}</div>
-      <div style="font-size:11px;color:var(--text2);margin-top:4px">${ncrOpen} open · ${ncrs-ncrOpen} closed</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--green)">
-      <div class="lbl">Closed</div>
-      <div class="val" style="color:var(--green)">${closed}</div>
-      <div style="font-size:11px;color:var(--text2);margin-top:4px">${total?Math.round(closed/total*100):0}% closure rate</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--blue)">
-      <div class="lbl">Photos Captured</div>
-      <div class="val" style="color:var(--blue)">${photos}</div>
-      <div style="font-size:11px;color:var(--text2);margin-top:4px">${total?Math.round(photos/total*10)/10:0} avg per observation</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--purple)">
-      <div class="lbl">Unread Alerts</div>
-      <div class="val" style="color:var(--purple)">${unread}</div>
-      <div style="font-size:11px;color:var(--text2);margin-top:4px"><span onclick="setView('notifications')" style="color:var(--brand);cursor:pointer">View all alerts →</span></div>
-    </div>
-  </div>
-
-  <!-- MAIN ANALYTICS ROW -->
-  <div class="dash-grid-wide" style="display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:16px">
-    <!-- Status + Severity donuts -->
-    <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-      <div>
-        <div style="font-weight:700;font-size:13px;margin-bottom:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--text2)">By Status</div>
-        <div style="display:flex;align-items:center;gap:16px">
-          ${statusDonut}
-          <div style="flex:1;min-width:0">
-            ${[['Open',open,'var(--brand)'],['In Progress',inProg,'var(--amber)'],['Pending',pendVer,'var(--blue)'],['Closed',closed,'var(--green)']].map(([l,n,col])=>`
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:12px">
-              <div style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${col};flex-shrink:0;display:inline-block"></span>${l}</div>
-              <b style="color:${col}">${n}</b>
-            </div>`).join('')}
-          </div>
-        </div>
+  <!-- KPI ROW: 2-col mobile, 3-col tablet, 6-col desktop -->
+  <div class="kpi-row" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px">
+    ${kpiCards.map(k=>`
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;border-left:3px solid ${k.color}">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <div style="font-size:11px;font-weight:600;color:var(--text2);letter-spacing:.04em">${k.label}</div>
+        <span style="font-size:14px;opacity:.5">${k.icon}</span>
       </div>
-      <div>
-        <div style="font-weight:700;font-size:13px;margin-bottom:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--text2)">By Severity</div>
-        <div style="display:flex;align-items:center;gap:16px">
-          ${sevDonut}
-          <div style="flex:1;min-width:0">
-            ${[['High',sevHigh,'var(--red)'],['Medium',sevMed,'var(--amber)'],['Low',sevLow,'var(--green)']].map(([l,n,col])=>`
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:12px">
-              <div style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${col};flex-shrink:0;display:inline-block"></span>${l}</div>
-              <b style="color:${col}">${n}</b>
-            </div>`).join('')}
-          </div>
-        </div>
-      </div>
-    </div>
+      <div style="font-size:26px;font-weight:800;color:${k.color};line-height:1">${k.val}</div>
+      <div style="font-size:11px;color:var(--text2);margin-top:5px">${k.sub}</div>
+    </div>`).join('')}
   </div>
 
-  <!-- CATEGORY + HAZARD CODES ROW -->
-  <div class="dash-grid" style="display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:16px">
-    <div class="card">
-      <div style="font-weight:700;font-size:13px;margin-bottom:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--text2)">By Category</div>
-      ${cats.length?cats.map(([cat,n])=>{const pct=total?Math.round(n/total*100):0;return`
-        <div style="margin-bottom:10px">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
-            <span>${esc(cat)}</span>
-            <span style="color:var(--text2)">${n} <span style="color:var(--text2);font-weight:400">(${pct}%)</span></span>
-          </div>
-          <div style="height:5px;border-radius:999px;background:var(--surface2)"><div style="height:5px;border-radius:999px;background:var(--blue);width:${pct}%;transition:width .4s ease"></div></div>
-        </div>`;}).join(''):'<div class="small">No observations yet.</div>'}
+  <!-- ALERTS STRIP if unread -->
+  ${unread>0?`<div style="background:rgba(216,90,48,.08);border:1px solid rgba(216,90,48,.2);border-radius:8px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:18px">🔔</span>
+      <div><b style="color:var(--brand)">${unread} unread alert${unread>1?'s':''}</b><span style="font-size:12px;color:var(--text2);margin-left:8px">Requires your attention</span></div>
     </div>
-  </div>
-
-  <!-- HAZARD HEATMAP -->
-  ${Object.keys(hzCounts).length?`
-  <div class="card" style="margin-bottom:16px">
-    <div style="font-weight:700;font-size:13px;margin-bottom:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--text2)">Hazard Code Frequency</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px">
-      ${Object.entries(hzCounts).sort((a,b)=>b[1]-a[1]).map(([code,n])=>{
-        const intensity=n/hzMax;
-        const bg=`rgba(216,90,48,${0.1+intensity*0.7})`;
-        const textCol=intensity>0.5?'#fff':'var(--text)';
-        return`<div style="display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px">
-          <div style="width:44px;height:44px;border-radius:8px;background:${bg};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:${textCol}">${code}</div>
-          <div style="font-size:10px;color:var(--text2);text-align:center;max-width:52px;line-height:1.2">${hzLabels[code]||code}</div>
-          <div style="font-size:11px;font-weight:700;color:var(--brand)">${n}</div>
-        </div>`;}).join('')}
-    </div>
+    <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;flex-shrink:0" onclick="setView('notifications')">View alerts →</button>
   </div>`:''}
 
-  <!-- RECENT OBSERVATIONS -->
-  <div class="card" style="margin-bottom:16px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-      <div style="font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--text2)">Recent Observations</div>
-      <button class="btn btn-ghost" style="padding:5px 12px;font-size:12px" onclick="setView('feed')">View all →</button>
+  <!-- ANALYTICS GRID: status+severity left, recent obs right on desktop -->
+  <div class="dash-main" style="display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px">
+
+    <!-- Left col: donuts side by side -->
+    <div class="card" style="padding:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <!-- Status donut -->
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:12px">By Status</div>
+          <div style="display:flex;align-items:center;gap:12px">
+            ${statusDonut}
+            <div style="flex:1;min-width:0">
+              ${[['Open',open,'#D85A30'],['In Progress',inProg,'#F59E0B'],['Pending',pendVer,'#2E7DD6'],['Closed',closed,'#22C55E']].map(([l,n,col])=>`
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px">
+                <div style="display:flex;align-items:center;gap:5px"><span style="width:7px;height:7px;border-radius:50%;background:${col};flex-shrink:0;display:inline-block"></span>${l}</div>
+                <b style="color:${col}">${n}</b>
+              </div>`).join('')}
+            </div>
+          </div>
+        </div>
+        <!-- Severity donut -->
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:12px">By Severity</div>
+          <div style="display:flex;align-items:center;gap:12px">
+            ${sevDonut}
+            <div style="flex:1;min-width:0">
+              ${[['High',sevHigh,'#f87171'],['Medium',sevMed,'#F59E0B'],['Low',sevLow,'#22C55E']].map(([l,n,col])=>`
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px">
+                <div style="display:flex;align-items:center;gap:5px"><span style="width:7px;height:7px;border-radius:50%;background:${col};flex-shrink:0;display:inline-block"></span>${l}</div>
+                <b style="color:${col}">${n}</b>
+              </div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
-    ${recent.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
-      <thead><tr style="color:var(--text2);font-size:11px;text-transform:uppercase;letter-spacing:.05em">
-        <th style="text-align:left;padding:0 8px 10px 0;white-space:nowrap">Type</th>
-        <th style="text-align:left;padding:0 8px 10px 0;white-space:nowrap">Location</th>
-        <th style="text-align:left;padding:0 8px 10px 0;white-space:nowrap">Severity</th>
-        <th style="text-align:left;padding:0 8px 10px 0;white-space:nowrap">Status</th>
-        <th style="text-align:left;padding:0 8px 10px 0;white-space:nowrap">Date</th>
-      </tr></thead>
-      <tbody>${recent.map(o=>{
-        const sevColor=o.severity==='High'?'var(--red)':o.severity==='Medium'?'var(--amber)':'var(--green)';
-        const statColor=o.status==='Open'?'var(--brand)':o.status==='Closed'?'var(--green)':o.status==='In Progress'?'var(--amber)':'var(--blue)';
-        return`<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="openObservation('${o.id}')">
-          <td style="padding:10px 8px 10px 0">${esc(o.category||'-')}</td>
-          <td style="padding:10px 8px 10px 0;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.location||'-')}</td>
-          <td style="padding:10px 8px 10px 0"><span style="font-size:11px;font-weight:700;color:${sevColor}">${o.severity||'—'}</span></td>
-          <td style="padding:10px 8px 10px 0"><span style="font-size:11px;font-weight:700;color:${statColor}">${o.status||'—'}</span></td>
-          <td style="padding:10px 8px 10px 0;color:var(--text2);white-space:nowrap">${formatDate(o.created_at)}</td>
-        </tr>`;}).join('')}</tbody>
-    </table></div>`:
-    '<div class="small">No observations yet. Tap + to log the first one.</div>'}
+
+    <!-- Right col: recent observations table -->
+    <div class="card" style="padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2)">Recent Observations</div>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px" onclick="setView('feed')">View all →</button>
+      </div>
+      ${recent.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border)">
+          <th style="text-align:left;padding:0 8px 8px 0">Category</th>
+          <th style="text-align:left;padding:0 8px 8px 0">Location</th>
+          <th style="text-align:left;padding:0 8px 8px 0">Sev</th>
+          <th style="text-align:left;padding:0 8px 8px 0">Status</th>
+          <th style="text-align:left;padding:0 0 8px 0">Date</th>
+        </tr></thead>
+        <tbody>${recent.map(o=>{
+          const sevColor=o.severity==='High'?'#f87171':o.severity==='Medium'?'#F59E0B':'#22C55E';
+          const statColor=o.status==='Open'?'var(--brand)':o.status==='Closed'?'#22C55E':o.status==='In Progress'?'#F59E0B':'#2E7DD6';
+          return`<tr style="border-bottom:1px solid var(--border);cursor:pointer" onclick="openObservation('${o.id}')">
+            <td style="padding:8px 8px 8px 0;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.category||'—')}</td>
+            <td style="padding:8px 8px 8px 0;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)">${esc(o.location||'—')}</td>
+            <td style="padding:8px 8px 8px 0"><span style="font-size:10px;font-weight:800;color:${sevColor}">${(o.severity||'—').slice(0,3).toUpperCase()}</span></td>
+            <td style="padding:8px 8px 8px 0"><span style="font-size:10px;font-weight:700;color:${statColor}">${o.status==='In Progress'?'In Prog':o.status||'—'}</span></td>
+            <td style="padding:8px 0;color:var(--text2);white-space:nowrap;font-size:11px">${formatDate(o.created_at)}</td>
+          </tr>`;}).join('')}</tbody>
+      </table></div>`:
+      '<div style="font-size:13px;color:var(--text2);padding:20px 0;text-align:center">No observations yet. Tap + to log the first one.</div>'}
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID: category bars + hazard heatmap side by side on desktop -->
+  <div class="dash-bottom" style="display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px">
+    <!-- Category bars -->
+    <div class="card" style="padding:16px">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:12px">By Category</div>
+      ${cats.length?cats.slice(0,8).map(([cat,n])=>{const pct=total?Math.round(n/total*100):0;return`
+        <div style="margin-bottom:9px">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%">${esc(cat)}</span>
+            <span style="color:var(--text2);flex-shrink:0;margin-left:8px">${n} <span style="font-weight:400">(${pct}%)</span></span>
+          </div>
+          <div style="height:4px;border-radius:999px;background:var(--surface2)"><div style="height:4px;border-radius:999px;background:var(--blue);width:${pct}%;transition:width .4s ease"></div></div>
+        </div>`;}).join(''):'<div style="font-size:13px;color:var(--text2)">No observations yet.</div>'}
+    </div>
+
+    <!-- Hazard heatmap -->
+    ${Object.keys(hzCounts).length?`
+    <div class="card" style="padding:16px">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:12px">Hazard Code Frequency</div>
+      <div style="display:flex;flex-wrap:wrap;gap:7px">
+        ${Object.entries(hzCounts).sort((a,b)=>b[1]-a[1]).map(([code,n])=>{
+          const intensity=n/hzMax;
+          const bg=`rgba(216,90,48,${0.08+intensity*0.75})`;
+          const textCol=intensity>0.45?'#fff':'var(--text)';
+          return`<div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+            <div title="${hzLabels[code]||code}: ${n}" style="width:40px;height:40px;border-radius:7px;background:${bg};display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:${textCol};cursor:default">${code}</div>
+            <div style="font-size:9px;color:var(--text2);text-align:center;max-width:40px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${hzLabels[code]||code}</div>
+            <div style="font-size:10px;font-weight:700;color:var(--brand)">${n}</div>
+          </div>`;}).join('')}
+      </div>
+    </div>`:`<div class="card" style="padding:16px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:13px">No hazard code data yet.</div>`}
   </div>`;
 
-  // Apply desktop kpi grid
-  const kpiRow=c.querySelector('.kpi-row');
-  if(kpiRow&&window.innerWidth>=900) kpiRow.style.gridTemplateColumns='repeat(3,1fr)';
-  const dashGrid=c.querySelector('.dash-grid-wide');
-  if(dashGrid&&window.innerWidth>=900) dashGrid.style.gridTemplateColumns='2fr 1fr';
-  const catGrid=c.querySelector('.dash-grid');
-  if(catGrid&&window.innerWidth>=900) catGrid.style.gridTemplateColumns='1fr 1fr';
+  // Apply desktop grid layouts
+  const isDesktop=window.innerWidth>=900;
+  if(isDesktop){
+    const kpiRow=c.querySelector('.kpi-row');
+    if(kpiRow) kpiRow.style.gridTemplateColumns='repeat(6,1fr)';
+    const main=c.querySelector('.dash-main');
+    if(main) main.style.gridTemplateColumns='1fr 1.4fr';
+    const bottom=c.querySelector('.dash-bottom');
+    if(bottom) bottom.style.gridTemplateColumns='1fr 1fr';
+  }
 }
 
 // ── NOTIFICATIONS ─────────────────────────────────────
