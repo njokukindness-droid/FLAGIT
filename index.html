@@ -246,7 +246,11 @@ button{cursor:pointer}
     </div>
   </div>
   <div class="content" id="main-content"></div>
-  <button class="fab" id="fab-btn" onclick="openObservationModal()" title="New Observation">+</button>
+  <div id="fab-menu" style="display:none;position:fixed;bottom:90px;right:20px;z-index:1001;display:none;flex-direction:column;gap:8px;align-items:flex-end">
+    <button onclick="openObservationModal();hideFabMenu()" style="background:var(--brand);color:#fff;border:none;border-radius:20px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.25);white-space:nowrap">📋 Observation</button>
+    <button onclick="openIncidentModal();hideFabMenu()" style="background:#c0392b;color:#fff;border:none;border-radius:20px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.25);white-space:nowrap">🚨 Incident Report</button>
+  </div>
+  <button class="fab" id="fab-btn" onclick="toggleFabMenu()" title="New Report">+</button>
   <!-- Sidebar (desktop) / Bottom nav (mobile) -->
   <div class="nav">
     <!-- Desktop sidebar header -->
@@ -366,6 +370,123 @@ button{cursor:pointer}
     <div style="display:flex;gap:8px">
       <button class="btn btn-ghost" style="flex:1" onclick="closeModal()">Cancel</button>
       <button class="btn btn-brand" style="flex:2" id="save-obs-btn" onclick="saveObservation()">Save observation</button>
+    </div>
+  </div>
+</div>
+
+<!-- INCIDENT MODAL -->
+<div class="modal-overlay" id="incident-modal" onclick="closeIncidentModalBg(event)">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-handle"></div>
+    <div class="header-row"><div style="font-size:18px;font-weight:700;color:#c0392b" id="inc-modal-title">🚨 New Incident Report</div></div>
+    <div id="inc-err" class="error-box"></div>
+
+    <!-- SECTION 1: Classification -->
+    <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 1 — CLASSIFICATION</div>
+      <div class="two-col">
+        <div><label class="field-label">Incident Type *</label>
+          <select id="inc-type" style="margin-bottom:12px" onchange="toggleIncidentSections()">
+            <option value="">— Select type —</option>
+            <option value="Injury / Ill Health">Injury / Ill Health</option>
+            <option value="Near Miss">Near Miss</option>
+            <option value="Property Damage">Property Damage</option>
+            <option value="Environmental">Environmental Incident</option>
+            <option value="Dangerous Occurrence">Dangerous Occurrence</option>
+            <option value="Security">Security Incident</option>
+          </select>
+        </div>
+        <div><label class="field-label">Severity *</label>
+          <select id="inc-severity" style="margin-bottom:12px">
+            <option value="Fatality">Fatality</option>
+            <option value="Major Injury">Major Injury (LTI)</option>
+            <option value="Minor Injury">Minor Injury (First Aid)</option>
+            <option value="High Potential">High Potential Near Miss</option>
+            <option value="Low Potential">Low Potential Near Miss</option>
+            <option value="Major Damage">Major Property Damage</option>
+            <option value="Minor Damage">Minor Property Damage</option>
+          </select>
+        </div>
+        <div><label class="field-label">Date of Incident *</label><input type="date" id="inc-date" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Time of Incident *</label><input type="time" id="inc-time" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Exact Location *</label><input type="text" id="inc-location" placeholder="e.g. Plot 78, Level 2, Laydown Area" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Work Activity at Time</label><input type="text" id="inc-activity" placeholder="e.g. Excavation, Scaffolding erection" style="margin-bottom:12px" /></div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-adosh-reportable" /> ADOSH Reportable</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-client-notified" /> Client Notified</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-pmt-involved" /> PMT Involved</label>
+      </div>
+    </div>
+
+    <!-- SECTION 2: Injured Person (shown for Injury type) -->
+    <div id="inc-injury-section" style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px;display:none">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 2 — INJURED PERSON</div>
+      <div class="two-col">
+        <div><label class="field-label">Full Name</label><input type="text" id="inc-injured-name" placeholder="Name of injured person" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Employer / Subcontractor</label><input type="text" id="inc-injured-employer" placeholder="Company name" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Trade / Designation</label><input type="text" id="inc-injured-trade" placeholder="e.g. Scaffolder, Rigger" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Experience in Trade</label><input type="text" id="inc-injured-exp" placeholder="e.g. 3 years" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Body Part Injured</label><input type="text" id="inc-body-part" placeholder="e.g. Right hand, Lower back" style="margin-bottom:12px" /></div>
+        <div><label class="field-label">Nature of Injury</label><input type="text" id="inc-injury-nature" placeholder="e.g. Laceration, Fracture, Strain" style="margin-bottom:12px" /></div>
+      </div>
+      <label class="field-label">Treatment Given</label>
+      <select id="inc-treatment" style="margin-bottom:12px">
+        <option value="">— Select —</option>
+        <option>First Aid on Site</option>
+        <option>Referred to Clinic</option>
+        <option>Referred to Hospital</option>
+        <option>Hospitalised / Admitted</option>
+        <option>No Treatment Required</option>
+      </select>
+      <div class="two-col">
+        <div style="display:flex;gap:12px;padding-bottom:12px;align-items:center"><label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-ppe-worn" /> PPE Was Worn</label></div>
+        <div><label class="field-label">Days Lost (if any)</label><input type="number" id="inc-days-lost" placeholder="0" min="0" style="margin-bottom:12px" /></div>
+      </div>
+    </div>
+
+    <!-- SECTION 3: Witnesses -->
+    <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 3 — WITNESSES</div>
+      <textarea id="inc-witnesses" rows="2" placeholder="Names, trades, and contact details of witnesses (one per line)" style="resize:none;margin-bottom:0"></textarea>
+    </div>
+
+    <!-- SECTION 4: Incident Narrative -->
+    <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 4 — INCIDENT NARRATIVE</div>
+      <label class="field-label">What happened? (Describe in sequence)</label>
+      <textarea id="inc-narrative" rows="4" placeholder="Describe the sequence of events leading to the incident, what happened, and what occurred immediately after..." style="resize:none;margin-bottom:0"></textarea>
+    </div>
+
+    <!-- SECTION 5: Causes -->
+    <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 5 — CAUSE ANALYSIS</div>
+      <label class="field-label">Immediate Causes (Unsafe Acts / Conditions)</label>
+      <textarea id="inc-immediate-causes" rows="2" placeholder="e.g. Working without PPE, Unguarded opening, Wet surface" style="resize:none;margin-bottom:12px"></textarea>
+      <label class="field-label">Root Causes (Management System Failures)</label>
+      <textarea id="inc-root-causes" rows="2" placeholder="e.g. Inadequate supervision, Failure to conduct TBT, Procedure not followed" style="resize:none;margin-bottom:0"></textarea>
+    </div>
+
+    <!-- SECTION 6: Corrective Actions -->
+    <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 6 — CORRECTIVE &amp; PREVENTIVE ACTIONS</div>
+      <div id="inc-actions-list"></div>
+      <button onclick="addIncidentAction()" class="btn btn-ghost" style="width:100%;font-size:12px;padding:7px">+ Add Action</button>
+    </div>
+
+    <!-- SECTION 7: Photos -->
+    <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 7 — INCIDENT PHOTOS</div>
+      <div id="inc-photo-preview" class="photo-grid"></div>
+      <div class="upload-actions">
+        <label class="upload-chip">Upload from device <input type="file" id="inc-photos-device" accept="image/*" multiple style="display:none" onchange="previewIncidentPhotos(this)" /></label>
+        <label class="upload-chip">Use camera <input type="file" id="inc-photos-camera" accept="image/*" multiple capture="environment" style="display:none" onchange="previewIncidentPhotos(this)" /></label>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost" style="flex:1" onclick="closeIncidentModal()">Cancel</button>
+      <button class="btn btn-brand" style="flex:2;background:#c0392b;border-color:#c0392b" id="save-inc-btn" onclick="saveIncident()">Submit Incident Report</button>
     </div>
   </div>
 </div>
@@ -590,11 +711,12 @@ const STATUS_STYLES = {
 };
 
 let db=null, authMode='signin', pendingAuth=null, currentUser=null;
-let myProjects=[], currentProject=null, observations=[], notifications=[];
+let myProjects=[], currentProject=null, observations=[], notifications=[], incidents=[];
 let bulkSelectMode=false, bulkSelected=new Set();
-let currentView='feed', selectedObservation=null, realtimeChannels=[];
+let currentView='feed', selectedObservation=null, selectedIncident=null, realtimeChannels=[];
 let obsPhotos=[], editingObservationId=null;
 let closeoutObsId=null, closeoutPhotos=[];
+let incidentPhotos=[], editingIncidentId=null;
 let deferredPrompt=null;
 const signedUrlCache=new Map();
 
@@ -613,6 +735,7 @@ function initDb(){
 function showError(id,text){ const el=document.getElementById(id); if(!el)return; el.textContent=text; el.style.display='block'; }
 function showSuccess(id,text){ const el=document.getElementById(id); if(!el)return; el.textContent=text; el.style.display='block'; }
 function hideBox(id){ const el=document.getElementById(id); if(!el)return; el.style.display='none'; el.textContent=''; }
+function showBox(id,msg){ const el=document.getElementById(id); if(!el)return; el.textContent=msg; el.style.display='block'; }
 function avatarHTML(name='U',size=34){ const i=(name||'U').split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase(); return `<div class="avatar" style="width:${size}px;height:${size}px;font-size:${size*0.38}px">${i}</div>`; }
 function badge(label,s){ return `<span class="badge" style="background:${s.bg};color:${s.text};border:1px solid ${s.border||s.bg}">${label}</span>`; }
 function formatDate(ts){ if(!ts)return''; return new Date(ts).toLocaleString(); }
@@ -886,12 +1009,20 @@ function renderTopBar(){
   if(nb&&nbSide){nbSide.textContent=nb.textContent;nbSide.className=nb.className;}
 }
 
-async function refreshAll(){ await Promise.all([loadObservations(),loadNotifications()]); renderContent(); }
+async function refreshAll(){ await Promise.all([loadObservations(),loadIncidents(),loadNotifications()]); renderContent(); }
 
 async function loadObservations(){
   const {data,error}=await db.from('observations').select('*,observation_comments(id,author_name,body,created_at),observation_photos(id,file_path,file_name,created_at)').eq('project_id',currentProject.id).order('created_at',{ascending:false});
   if(error) throw error;
   observations=data||[];
+}
+
+async function loadIncidents(){
+  try{
+    const {data,error}=await db.from('incidents').select('*,incident_photos(id,file_path,file_name,created_at)').eq('project_id',currentProject.id).order('incident_date',{ascending:false});
+    if(error){ incidents=[]; return; } // table may not exist yet
+    incidents=data||[];
+  }catch(e){ incidents=[]; }
 }
 
 async function loadNotifications(){
@@ -915,14 +1046,16 @@ function setView(v){
     if(window._dashClockTimer){ clearInterval(window._dashClockTimer); window._dashClockTimer=null; }
   }
   ['feed','dashboard','notifications','members','reportsettings','trainit'].forEach(k=>{ const el=document.getElementById('nav-'+k); if(el) el.classList.toggle('active',k===v); });
-  selectedObservation=null;
+  selectedObservation=null; selectedIncident=null;
   document.getElementById('fab-btn').style.display=v==='feed'?'flex':'none';
+  document.getElementById('fab-menu').style.display='none';
   renderContent();
 }
 
 function renderContent(){
   const c=document.getElementById('main-content');
   if(selectedObservation){ renderDetail(c,selectedObservation); return; }
+  if(selectedIncident){ renderIncidentDetail(c,selectedIncident); return; }
   if(currentView==='dashboard') return renderDashboard(c);
   if(currentView==='notifications') return renderNotifications(c);
   if(currentView==='members') return renderMembers(c);
@@ -936,11 +1069,12 @@ function renderFeed(c){
   const open=observations.filter(o=>o.status==='Open').length;
   const active=observations.filter(o=>o.status==='In Progress').length;
   const crit=observations.filter(o=>o.severity==='Critical').length;
+  const incCount=incidents.length;
   let html=`<div class="metric-grid">
-    <div class="metric"><div class="lbl">Total</div><div class="val">${observations.length}</div></div>
+    <div class="metric"><div class="lbl">Observations</div><div class="val">${observations.length}</div></div>
     <div class="metric"><div class="lbl">Open</div><div class="val">${open}</div></div>
-    <div class="metric"><div class="lbl">Active</div><div class="val">${active}</div></div>
     <div class="metric"><div class="lbl">Critical</div><div class="val">${crit}</div></div>
+    <div class="metric" style="border-left:3px solid #c0392b"><div class="lbl" style="color:#c0392b">Incidents</div><div class="val" style="color:#c0392b">${incCount}</div></div>
   </div>
   <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px">
     ${isAdmin()?`<button class="btn btn-ghost" id="bulk-select-btn" style="padding:8px 14px;display:flex;align-items:center;gap:6px" onclick="toggleBulkSelect()">☑ Select</button>`:''}
@@ -953,7 +1087,11 @@ function renderFeed(c){
       Full Tracker
     </button>
   </div>`;
-  if(!observations.length) html+=`<div class="card"><div class="small">No observations yet. Tap + to raise the first flag.</div></div>`;
+  // Merge observations + incidents sorted by date descending
+  const obsItems=observations.map(o=>({...o,_kind:'obs',_sortDate:o.created_at}));
+  const incItems=incidents.map(i=>({...i,_kind:'inc',_sortDate:i.incident_date||i.created_at}));
+  const feedItems=[...obsItems,...incItems].sort((a,b)=>new Date(b._sortDate)-new Date(a._sortDate));
+  if(!feedItems.length) html+=`<div class="card"><div class="small">No reports yet. Tap + to raise the first flag.</div></div>`;
   if(bulkSelectMode && isAdmin()){
     html+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:10px 14px;background:var(--surface2);border-radius:8px">
       <span style="flex:1;font-size:13px;font-weight:600">${bulkSelected.size} selected</span>
@@ -962,23 +1100,42 @@ function renderFeed(c){
       <button class="btn btn-red" style="padding:6px 12px;font-size:13px" ${bulkSelected.size===0?'disabled':''} onclick="bulkDeleteObservations()">🗑 Delete ${bulkSelected.size>0?bulkSelected.size+' ':''}</button>
     </div>`;
   }
-  observations.forEach(o=>{
-    const checked=bulkSelected.has(o.id);
-    html+=`<div class="obs-card" style="border-left-color:${SEVERITY_STYLES[o.severity]?.border||'#ccc'};${bulkSelectMode&&checked?'outline:2px solid var(--brand);':''}" onclick="${bulkSelectMode?`toggleBulkItem('${o.id}')`:`openObservation('${o.id}')`}">
-      <div class="header-row" style="margin-bottom:8px">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          ${bulkSelectMode?`<input type="checkbox" ${checked?'checked':''} style="width:18px;height:18px;accent-color:var(--brand);flex-shrink:0;cursor:pointer" onclick="event.stopPropagation();toggleBulkItem('${o.id}')">`:''}
-          ${badge(o.severity,SEVERITY_STYLES[o.severity]||{})}${badge(o.status,STATUS_STYLES[o.status]||{})}${o.is_ncr?badge('NCR',{bg:'#f0e6ff',text:'#4a1a8a',border:'#c8b3f5'}):''}
+  feedItems.forEach(item=>{
+    if(item._kind==='inc'){
+      const sevColor=item.severity==='Fatality'||item.severity==='Major Injury'?'#c0392b':item.severity==='Minor Injury'?'#e67e22':'#8e44ad';
+      html+=`<div class="obs-card" style="border-left:4px solid #c0392b;background:linear-gradient(135deg,rgba(192,57,43,.06) 0%,var(--surface1) 60%)" onclick="openIncident('${item.id}')">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+          <span style="background:#c0392b;color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:4px">🚨 INCIDENT</span>
+          <span style="background:${sevColor}22;color:${sevColor};font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid ${sevColor}44">${esc(item.severity||'—')}</span>
+          ${item.adosh_reportable?`<span style="background:#f39c1222;color:#f39c12;font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid #f39c1244">ADOSH REPORTABLE</span>`:''}
+          <div class="small" style="margin-left:auto">${formatDate(item.incident_date||item.created_at)}</div>
         </div>
-        <div class="small">${formatDate(o.created_at)}</div>
-      </div>
-      <div style="font-size:15px;font-weight:700;margin-bottom:4px">${esc(o.category)} — ${esc(o.location||'No location')}</div>
-      <div class="small" style="line-height:1.55;margin-bottom:8px">${esc(o.description||'')}</div>
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div class="small">Reported by: <b>${esc(o.reporter_name||'')}</b></div>
-        <div class="small">Responsible: <b>${esc(o.responsible_person||'-')}</b></div>
-      </div>
-    </div>`;
+        <div style="font-size:15px;font-weight:700;margin-bottom:4px">${esc(item.incident_type||'Incident')} — ${esc(item.location||'No location')}</div>
+        <div class="small" style="line-height:1.55;margin-bottom:8px">${esc((item.narrative||'').slice(0,120))}${(item.narrative||'').length>120?'…':''}</div>
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="small">Reported by: <b>${esc(item.reported_by||'')}</b></div>
+          ${item.injured_name?`<div class="small">Injured: <b>${esc(item.injured_name)}</b></div>`:''}
+        </div>
+      </div>`;
+    } else {
+      const o=item;
+      const checked=bulkSelected.has(o.id);
+      html+=`<div class="obs-card" style="border-left-color:${SEVERITY_STYLES[o.severity]?.border||'#ccc'};${bulkSelectMode&&checked?'outline:2px solid var(--brand);':''}" onclick="${bulkSelectMode?`toggleBulkItem('${o.id}')`:`openObservation('${o.id}')`}">
+        <div class="header-row" style="margin-bottom:8px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            ${bulkSelectMode?`<input type="checkbox" ${checked?'checked':''} style="width:18px;height:18px;accent-color:var(--brand);flex-shrink:0;cursor:pointer" onclick="event.stopPropagation();toggleBulkItem('${o.id}')">`:''}
+            ${badge(o.severity,SEVERITY_STYLES[o.severity]||{})}${badge(o.status,STATUS_STYLES[o.status]||{})}${o.is_ncr?badge('NCR',{bg:'#f0e6ff',text:'#4a1a8a',border:'#c8b3f5'}):''}
+          </div>
+          <div class="small">${formatDate(o.created_at)}</div>
+        </div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:4px">${esc(o.category)} — ${esc(o.location||'No location')}</div>
+        <div class="small" style="line-height:1.55;margin-bottom:8px">${esc(o.description||'')}</div>
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="small">Reported by: <b>${esc(o.reporter_name||'')}</b></div>
+          <div class="small">Responsible: <b>${esc(o.responsible_person||'-')}</b></div>
+        </div>
+      </div>`;
+    }
   });
   c.innerHTML=html;
 }
@@ -2067,6 +2224,461 @@ async function getSignedUrl(path){
 function openObservationModal(){ editingObservationId=null; hideBox('obs-err'); document.getElementById('obs-modal-title').textContent='New observation'; document.getElementById('f-cat').value='Unsafe Condition'; document.getElementById('f-loc').value=''; document.getElementById('f-sev').value='Medium'; document.getElementById('f-responsible').value=''; document.getElementById('f-time').value=''; document.getElementById('f-ncr').checked=false; document.querySelectorAll('.hc').forEach(cb=>cb.checked=false); document.getElementById('f-desc').value=''; document.getElementById('f-rec').value=''; obsPhotos=[]; renderPhotoPreview(); document.getElementById('save-obs-btn').disabled=false; document.getElementById('save-obs-btn').textContent='Save observation'; document.getElementById('obs-modal').style.display='flex'; }
 function closeModal(){ document.getElementById('obs-modal').style.display='none'; }
 function closeModalBg(e){ if(e.target.id==='obs-modal') closeModal(); }
+
+// ── FAB MENU ──────────────────────────────────────────
+function toggleFabMenu(){
+  const m=document.getElementById('fab-menu');
+  m.style.display=m.style.display==='flex'?'none':'flex';
+}
+function hideFabMenu(){ document.getElementById('fab-menu').style.display='none'; }
+document.addEventListener('click',e=>{ if(!e.target.closest('#fab-btn')&&!e.target.closest('#fab-menu')) hideFabMenu(); });
+
+// ── INCIDENT MODAL ────────────────────────────────────
+function openIncidentModal(){
+  editingIncidentId=null;
+  hideBox('inc-err');
+  document.getElementById('inc-modal-title').textContent='🚨 New Incident Report';
+  document.getElementById('inc-type').value='';
+  document.getElementById('inc-severity').value='Minor Injury';
+  document.getElementById('inc-date').value=new Date().toISOString().slice(0,10);
+  document.getElementById('inc-time').value=new Date().toTimeString().slice(0,5);
+  document.getElementById('inc-location').value='';
+  document.getElementById('inc-activity').value='';
+  document.getElementById('inc-adosh-reportable').checked=false;
+  document.getElementById('inc-client-notified').checked=false;
+  document.getElementById('inc-pmt-involved').checked=false;
+  document.getElementById('inc-injured-name').value='';
+  document.getElementById('inc-injured-employer').value='';
+  document.getElementById('inc-injured-trade').value='';
+  document.getElementById('inc-injured-exp').value='';
+  document.getElementById('inc-body-part').value='';
+  document.getElementById('inc-injury-nature').value='';
+  document.getElementById('inc-treatment').value='';
+  document.getElementById('inc-ppe-worn').checked=false;
+  document.getElementById('inc-days-lost').value='';
+  document.getElementById('inc-witnesses').value='';
+  document.getElementById('inc-narrative').value='';
+  document.getElementById('inc-immediate-causes').value='';
+  document.getElementById('inc-root-causes').value='';
+  document.getElementById('inc-actions-list').innerHTML='';
+  incidentPhotos=[];
+  renderIncidentPhotoPreview();
+  toggleIncidentSections();
+  document.getElementById('save-inc-btn').disabled=false;
+  document.getElementById('save-inc-btn').textContent='Submit Incident Report';
+  document.getElementById('incident-modal').style.display='flex';
+}
+function closeIncidentModal(){ document.getElementById('incident-modal').style.display='none'; }
+function closeIncidentModalBg(e){ if(e.target.id==='incident-modal') closeIncidentModal(); }
+
+function toggleIncidentSections(){
+  const t=document.getElementById('inc-type').value;
+  const isInjury=t==='Injury / Ill Health';
+  document.getElementById('inc-injury-section').style.display=isInjury?'block':'none';
+  // Auto-set relevant severity options
+  const sev=document.getElementById('inc-severity');
+  const allOpts=['Fatality','Major Injury','Minor Injury','High Potential','Low Potential','Major Damage','Minor Damage'];
+  const relevantMap={
+    'Injury / Ill Health':['Fatality','Major Injury','Minor Injury'],
+    'Near Miss':['High Potential','Low Potential'],
+    'Property Damage':['Major Damage','Minor Damage'],
+    'Environmental':['Major Damage','Minor Damage'],
+    'Dangerous Occurrence':['High Potential','Low Potential'],
+    'Security':['High Potential','Low Potential'],
+  };
+  const relevant=relevantMap[t]||allOpts;
+  Array.from(sev.options).forEach(o=>{ o.style.display=relevant.includes(o.value)?'':'none'; });
+  if(!relevant.includes(sev.value)) sev.value=relevant[0];
+}
+
+let _incActionCount=0;
+function addIncidentAction(){
+  _incActionCount++;
+  const id='ia'+_incActionCount;
+  const div=document.createElement('div');
+  div.id=id;
+  div.style.cssText='display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;margin-bottom:8px';
+  div.innerHTML=`
+    <input type="text" placeholder="Corrective / preventive action" style="font-size:12px" />
+    <input type="text" placeholder="Responsible" style="font-size:12px;width:110px" />
+    <input type="date" style="font-size:12px;width:130px" />
+    <button onclick="document.getElementById('${id}').remove()" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:16px;padding:0 4px">×</button>`;
+  document.getElementById('inc-actions-list').appendChild(div);
+}
+
+function previewIncidentPhotos(input){
+  Array.from(input.files||[]).forEach(f=>incidentPhotos.push(f));
+  renderIncidentPhotoPreview();
+  input.value='';
+}
+function renderIncidentPhotoPreview(){
+  const grid=document.getElementById('inc-photo-preview');
+  if(!grid) return;
+  grid.innerHTML=incidentPhotos.map((f,i)=>`<div style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" style="width:70px;height:70px;object-fit:cover;border-radius:6px"><button onclick="incidentPhotos.splice(${i},1);renderIncidentPhotoPreview()" style="position:absolute;top:-5px;right:-5px;background:#c0392b;color:#fff;border:none;border-radius:50%;width:18px;height:18px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0">×</button></div>`).join('');
+}
+
+async function saveIncident(){
+  hideBox('inc-err');
+  const type=document.getElementById('inc-type').value;
+  const loc=document.getElementById('inc-location').value.trim();
+  const date=document.getElementById('inc-date').value;
+  const narrative=document.getElementById('inc-narrative').value.trim();
+  if(!type){ showBox('inc-err','Please select an Incident Type.'); return; }
+  if(!loc){ showBox('inc-err','Please enter the incident location.'); return; }
+  if(!date){ showBox('inc-err','Please enter the date of incident.'); return; }
+  if(!narrative){ showBox('inc-err','Please describe what happened in Section 4.'); return; }
+
+  const btn=document.getElementById('save-inc-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+
+  // Collect corrective actions
+  const actions=[];
+  document.querySelectorAll('#inc-actions-list > div').forEach(row=>{
+    const inputs=row.querySelectorAll('input[type="text"],input[type="date"]');
+    if(inputs[0]?.value?.trim()) actions.push({action:inputs[0].value.trim(),responsible:inputs[1]?.value?.trim()||'',due_date:inputs[2]?.value||null});
+  });
+
+  const payload={
+    project_id:currentProject.id,
+    incident_type:type,
+    severity:document.getElementById('inc-severity').value,
+    incident_date:date,
+    incident_time:document.getElementById('inc-time').value||null,
+    location:loc,
+    work_activity:document.getElementById('inc-activity').value.trim()||null,
+    adosh_reportable:document.getElementById('inc-adosh-reportable').checked,
+    client_notified:document.getElementById('inc-client-notified').checked,
+    pmt_involved:document.getElementById('inc-pmt-involved').checked,
+    injured_name:document.getElementById('inc-injured-name').value.trim()||null,
+    injured_employer:document.getElementById('inc-injured-employer').value.trim()||null,
+    injured_trade:document.getElementById('inc-injured-trade').value.trim()||null,
+    injured_experience:document.getElementById('inc-injured-exp').value.trim()||null,
+    body_part:document.getElementById('inc-body-part').value.trim()||null,
+    injury_nature:document.getElementById('inc-injury-nature').value.trim()||null,
+    treatment:document.getElementById('inc-treatment').value||null,
+    ppe_worn:document.getElementById('inc-ppe-worn').checked,
+    days_lost:parseInt(document.getElementById('inc-days-lost').value)||0,
+    witnesses:document.getElementById('inc-witnesses').value.trim()||null,
+    narrative,
+    immediate_causes:document.getElementById('inc-immediate-causes').value.trim()||null,
+    root_causes:document.getElementById('inc-root-causes').value.trim()||null,
+    corrective_actions:actions.length?JSON.stringify(actions):null,
+    reported_by:currentProject.full_name||currentUser.email,
+    created_by:currentUser.id,
+    updated_at:new Date().toISOString(),
+  };
+
+  try{
+    let incidentId;
+    if(editingIncidentId){
+      const {error}=await db.from('incidents').update(payload).eq('id',editingIncidentId);
+      if(error) throw error;
+      incidentId=editingIncidentId;
+    } else {
+      const {data,error}=await db.from('incidents').insert(payload).select('id').single();
+      if(error) throw error;
+      incidentId=data.id;
+    }
+    // Upload photos
+    for(const file of incidentPhotos){
+      const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+      const path=`incidents/${currentProject.id}/${incidentId}/${Date.now()}_${safe}`;
+      const up=await db.storage.from(STORAGE_BUCKET).upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});
+      if(up.error) throw up.error;
+      await db.from('incident_photos').insert({project_id:currentProject.id,incident_id:incidentId,file_path:path,file_name:file.name,created_by:currentUser.id});
+    }
+    closeIncidentModal();
+    await refreshAll();
+  }catch(err){
+    showBox('inc-err',err.message||'Failed to save incident.');
+    btn.disabled=false; btn.textContent='Submit Incident Report';
+  }
+}
+
+// ── INCIDENT DETAIL VIEW ──────────────────────────────
+function openIncident(id){
+  selectedIncident=incidents.find(i=>i.id===id)||null;
+  renderContent();
+}
+
+async function renderIncidentDetail(c,inc){
+  const sevColor=inc.severity==='Fatality'||inc.severity==='Major Injury'?'#c0392b':inc.severity==='Minor Injury'?'#e67e22':'#8e44ad';
+  const actions=inc.corrective_actions?JSON.parse(inc.corrective_actions):[];
+  let photoHtml='<div class="small" style="color:var(--text2)">No photos attached.</div>';
+  if(inc.incident_photos?.length){
+    const thumbs=await Promise.all(inc.incident_photos.map(async p=>{
+      const url=await getSignedUrl(p.file_path);
+      return url?`<img src="${url}" style="width:90px;height:90px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="openPhotoViewer('${url}')">`:'';
+    }));
+    photoHtml=`<div style="display:flex;flex-wrap:wrap;gap:8px">${thumbs.join('')}</div>`;
+  }
+  c.innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+      <button class="btn btn-ghost" style="padding:7px 14px" onclick="selectedIncident=null;renderContent()">← Back</button>
+      <span style="background:#c0392b;color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:4px">🚨 INCIDENT REPORT</span>
+      ${isAdmin()?`<button class="btn btn-ghost" style="margin-left:auto;padding:7px 14px" onclick="downloadIncidentReport('${inc.id}')">⬇ Download Report</button>`:''}
+    </div>
+    <div class="card" style="border-left:4px solid #c0392b;margin-bottom:12px">
+      <div style="font-size:18px;font-weight:700;margin-bottom:6px">${esc(inc.incident_type||'Incident')} — ${esc(inc.location||'')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <span style="background:${sevColor}22;color:${sevColor};font-size:11px;font-weight:700;padding:3px 10px;border-radius:4px;border:1px solid ${sevColor}44">${esc(inc.severity||'—')}</span>
+        ${inc.adosh_reportable?`<span style="background:#f39c1222;color:#f39c12;font-size:11px;font-weight:700;padding:3px 10px;border-radius:4px;border:1px solid #f39c1244">ADOSH REPORTABLE</span>`:''}
+        ${inc.client_notified?`<span style="background:#27ae6022;color:#27ae60;font-size:11px;padding:3px 10px;border-radius:4px;border:1px solid #27ae6044">Client Notified</span>`:''}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:12px;margin-bottom:4px">
+        <div><span style="color:var(--text2)">Date / Time:</span> <b>${esc(inc.incident_date||'—')} ${inc.incident_time||''}</b></div>
+        <div><span style="color:var(--text2)">Activity:</span> <b>${esc(inc.work_activity||'—')}</b></div>
+        <div><span style="color:var(--text2)">Reported by:</span> <b>${esc(inc.reported_by||'—')}</b></div>
+        <div><span style="color:var(--text2)">Days Lost:</span> <b>${inc.days_lost||0}</b></div>
+      </div>
+    </div>
+    ${inc.injured_name?`<div class="card" style="margin-bottom:12px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:8px">INJURED PERSON</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:12px">
+        <div><span style="color:var(--text2)">Name:</span> <b>${esc(inc.injured_name)}</b></div>
+        <div><span style="color:var(--text2)">Employer:</span> <b>${esc(inc.injured_employer||'—')}</b></div>
+        <div><span style="color:var(--text2)">Trade:</span> <b>${esc(inc.injured_trade||'—')}</b></div>
+        <div><span style="color:var(--text2)">Experience:</span> <b>${esc(inc.injured_experience||'—')}</b></div>
+        <div><span style="color:var(--text2)">Body part:</span> <b>${esc(inc.body_part||'—')}</b></div>
+        <div><span style="color:var(--text2)">Nature:</span> <b>${esc(inc.injury_nature||'—')}</b></div>
+        <div><span style="color:var(--text2)">Treatment:</span> <b>${esc(inc.treatment||'—')}</b></div>
+        <div><span style="color:var(--text2)">PPE worn:</span> <b>${inc.ppe_worn?'Yes':'No'}</b></div>
+      </div>
+    </div>`:''}
+    ${inc.witnesses?`<div class="card" style="margin-bottom:12px"><div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:6px">WITNESSES</div><div style="font-size:13px;white-space:pre-line">${esc(inc.witnesses)}</div></div>`:''}
+    <div class="card" style="margin-bottom:12px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:6px">INCIDENT NARRATIVE</div>
+      <div style="font-size:13px;line-height:1.6;white-space:pre-line">${esc(inc.narrative||'—')}</div>
+    </div>
+    ${inc.immediate_causes||inc.root_causes?`<div class="card" style="margin-bottom:12px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:8px">CAUSE ANALYSIS</div>
+      ${inc.immediate_causes?`<div style="margin-bottom:8px"><div style="font-size:11px;font-weight:700;margin-bottom:4px">Immediate Causes</div><div style="font-size:13px;white-space:pre-line">${esc(inc.immediate_causes)}</div></div>`:''}
+      ${inc.root_causes?`<div><div style="font-size:11px;font-weight:700;margin-bottom:4px">Root Causes</div><div style="font-size:13px;white-space:pre-line">${esc(inc.root_causes)}</div></div>`:''}
+    </div>`:''}
+    ${actions.length?`<div class="card" style="margin-bottom:12px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:8px">CORRECTIVE &amp; PREVENTIVE ACTIONS</div>
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="background:var(--surface2)"><th style="padding:6px;text-align:left;border-bottom:1px solid var(--border)">Action</th><th style="padding:6px;text-align:left;border-bottom:1px solid var(--border)">Responsible</th><th style="padding:6px;text-align:left;border-bottom:1px solid var(--border)">Due</th></tr></thead>
+        <tbody>${actions.map(a=>`<tr><td style="padding:6px;border-bottom:1px solid var(--border)">${esc(a.action)}</td><td style="padding:6px;border-bottom:1px solid var(--border)">${esc(a.responsible||'—')}</td><td style="padding:6px;border-bottom:1px solid var(--border)">${esc(a.due_date||'—')}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>`:''}
+    <div class="card" style="margin-bottom:12px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:8px">PHOTOS</div>
+      ${photoHtml}
+    </div>
+    ${isAdmin()?`<button class="btn btn-red" style="width:100%;margin-top:8px" onclick="deleteIncident('${inc.id}')">🗑 Delete Incident Report</button>`:''}
+  `;
+}
+
+async function deleteIncident(id){
+  if(!confirm('Permanently delete this incident report?')) return;
+  try{
+    const inc=incidents.find(i=>i.id===id);
+    if(inc?.incident_photos?.length){
+      const paths=inc.incident_photos.map(p=>p.file_path);
+      await db.storage.from(STORAGE_BUCKET).remove(paths);
+      await db.from('incident_photos').delete().eq('incident_id',id);
+    }
+    await db.from('incidents').delete().eq('id',id);
+    selectedIncident=null;
+    await refreshAll();
+  }catch(err){ alert('Error: '+err.message); }
+}
+
+// ── INCIDENT REPORT DOWNLOAD ──────────────────────────
+async function downloadIncidentReport(id){
+  const inc=incidents.find(i=>i.id===id);
+  if(!inc){ alert('Incident not found.'); return; }
+  const win=window.open('','_blank');
+  if(!win){ alert('Please allow pop-ups for this site, then try again.'); return; }
+  win.document.write('<html><head><title>Preparing report…</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f5f7fa"><p style="font-size:16px;color:#c0392b">⏳ Preparing incident report…</p></body></html>');
+  showProgress('Loading incident report…');
+
+  // Load photos
+  const photos=inc.incident_photos||[];
+  const photoB64s=await Promise.all(photos.map(async p=>{
+    try{
+      const {data,error}=await db.storage.from(STORAGE_BUCKET).download(p.file_path);
+      if(error||!data) return null;
+      return await new Promise((res,rej)=>{const r=new FileReader();r.onloadend=()=>res(r.result);r.onerror=rej;r.readAsDataURL(data);});
+    }catch(e){ return null; }
+  }));
+
+  // Load logo
+  const {data:projData}=await db.from('projects').select('logo_url').eq('id',currentProject.id).single();
+  const logoUrl=projData?.logo_url||null;
+  const logoB64=logoUrl?await fetchImageAsBase64(logoUrl):null;
+
+  const sigs=await _loadSigs();
+  const displayDate=inc.incident_date?new Date(inc.incident_date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'}):new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+  const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
+  const preparedBy=currentProject.full_name||currentUser.email||'HSE Engineer';
+  const actions=inc.corrective_actions?JSON.parse(inc.corrective_actions):[];
+  const sevColor=inc.severity==='Fatality'||inc.severity==='Major Injury'?'#c0392b':inc.severity==='Minor Injury'?'#e67e22':'#8e44ad';
+
+  const refNo=`FLAGIT/INC/${(inc.incident_date||'').replace(/-/g,'').slice(0,8)}/${String(id).slice(-6).toUpperCase()}`;
+
+  const photoGrid=photoB64s.filter(Boolean).map(b=>`<img src="${b}" style="width:180px;height:140px;object-fit:cover;border-radius:4px;border:1px solid #ddd">`).join('');
+
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8">
+  <title>Incident Report — ${refNo}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Arial,sans-serif;font-size:11px;color:#1a1a2e;background:#fff}
+    @page{size:A4 portrait;margin:14mm 12mm}
+    .page-header{background:#8e0000;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .page-header-title{font-size:14px;font-weight:700;letter-spacing:.04em}
+    .page-header-sub{font-size:10px;opacity:.85;margin-top:2px}
+    .section{margin-bottom:10px;page-break-inside:avoid}
+    .section-title{background:#8e0000;color:#fff;font-size:9px;font-weight:800;letter-spacing:.1em;padding:4px 8px;text-transform:uppercase}
+    .meta-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #d0d0d0}
+    .meta-cell{padding:5px 8px;border-bottom:1px solid #e0e0e0;border-right:1px solid #e0e0e0}
+    .meta-cell:nth-child(even){border-right:none}
+    .meta-label{font-size:9px;color:#666;margin-bottom:2px;text-transform:uppercase;letter-spacing:.06em}
+    .meta-val{font-size:11px;font-weight:700}
+    .narrative{padding:8px;border:1px solid #d0d0d0;line-height:1.65;font-size:11px;white-space:pre-wrap}
+    .flag{display:inline-block;padding:3px 8px;border-radius:3px;font-size:10px;font-weight:700;margin-right:4px}
+    .action-table{width:100%;border-collapse:collapse;font-size:10px}
+    .action-table th{background:#f5f5f5;padding:5px 7px;border:1px solid #d0d0d0;text-align:left}
+    .action-table td{padding:5px 7px;border:1px solid #d0d0d0;vertical-align:top}
+    .photo-section{display:flex;flex-wrap:wrap;gap:10px;padding:8px;border:1px solid #d0d0d0}
+    .sig-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;border:1px solid #d0d0d0;margin-top:16px}
+    .sig-cell{padding:8px 10px;border-right:1px solid #d0d0d0}
+    .sig-cell:last-child{border-right:none}
+    .sig-label{font-size:9px;color:#666;margin-bottom:2px}
+    .sig-name{font-size:11px;font-weight:700;margin-bottom:2px}
+    .sig-title{font-size:10px;color:#555;margin-bottom:8px}
+    .sig-line{border-bottom:1px solid #aaa;height:36px;margin-bottom:4px}
+    .footer-bar{position:fixed;bottom:0;left:0;right:0;background:#f0f0f0;padding:4px 12px;display:flex;justify-content:space-between;font-size:9px;color:#555;border-top:1px solid #ddd}
+    .print-btn{position:fixed;bottom:60px;right:20px;background:#8e0000;color:#fff;border:none;padding:12px 22px;border-radius:10px;font-size:14px;font-family:Arial;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.3);z-index:999}
+    @media print{.print-btn{display:none}.footer-bar{position:fixed}}
+  </style>
+  </head><body>
+  <div class="page-header">
+    <div>
+      <div class="page-header-title">INCIDENT INVESTIGATION REPORT</div>
+      <div class="page-header-sub">HSE MANAGEMENT SYSTEM &nbsp;|&nbsp; ${esc(orgName)}</div>
+    </div>
+    ${logoB64?`<img src="${logoB64}" style="max-height:46px;max-width:130px;object-fit:contain;background:#fff;padding:3px 6px;border-radius:4px">`:''}
+  </div>
+
+  <!-- REF + FLAGS -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:6px 8px;border:1px solid #d0d0d0;border-left:5px solid ${sevColor}">
+    <div>
+      <div style="font-size:9px;color:#666;margin-bottom:2px">DOCUMENT REFERENCE</div>
+      <div style="font-size:13px;font-weight:700;color:#1a1a2e">${refNo}</div>
+    </div>
+    <div style="text-align:right">
+      ${inc.adosh_reportable?`<span class="flag" style="background:#f39c1222;color:#f39c12;border:1px solid #f39c12">ADOSH REPORTABLE</span>`:''}
+      <span class="flag" style="background:${sevColor}22;color:${sevColor};border:1px solid ${sevColor}">${esc(inc.severity||'—')}</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Section 1 — Incident Details</div>
+    <div class="meta-grid">
+      <div class="meta-cell"><div class="meta-label">Incident Type</div><div class="meta-val">${esc(inc.incident_type||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Date / Time</div><div class="meta-val">${esc(displayDate)} &nbsp; ${inc.incident_time||'—'}</div></div>
+      <div class="meta-cell"><div class="meta-label">Location</div><div class="meta-val">${esc(inc.location||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Work Activity</div><div class="meta-val">${esc(inc.work_activity||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Client Notified</div><div class="meta-val">${inc.client_notified?'Yes':'No'}</div></div>
+      <div class="meta-cell"><div class="meta-label">PMT Involved</div><div class="meta-val">${inc.pmt_involved?'Yes':'No'}</div></div>
+    </div>
+  </div>
+
+  ${inc.injured_name?`<div class="section">
+    <div class="section-title">Section 2 — Injured Person</div>
+    <div class="meta-grid">
+      <div class="meta-cell"><div class="meta-label">Full Name</div><div class="meta-val">${esc(inc.injured_name)}</div></div>
+      <div class="meta-cell"><div class="meta-label">Employer</div><div class="meta-val">${esc(inc.injured_employer||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Trade / Designation</div><div class="meta-val">${esc(inc.injured_trade||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Experience</div><div class="meta-val">${esc(inc.injured_experience||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Body Part</div><div class="meta-val">${esc(inc.body_part||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Nature of Injury</div><div class="meta-val">${esc(inc.injury_nature||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">Treatment</div><div class="meta-val">${esc(inc.treatment||'—')}</div></div>
+      <div class="meta-cell"><div class="meta-label">PPE Worn / Days Lost</div><div class="meta-val">${inc.ppe_worn?'Yes':'No'} &nbsp;|&nbsp; ${inc.days_lost||0} day(s)</div></div>
+    </div>
+  </div>`:''}
+
+  ${inc.witnesses?`<div class="section">
+    <div class="section-title">Section 3 — Witnesses</div>
+    <div class="narrative">${esc(inc.witnesses)}</div>
+  </div>`:''}
+
+  <div class="section">
+    <div class="section-title">Section 4 — Incident Narrative</div>
+    <div class="narrative">${esc(inc.narrative||'—')}</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Section 5 — Cause Analysis</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;border:1px solid #d0d0d0">
+      <div style="padding:8px;border-right:1px solid #d0d0d0">
+        <div style="font-size:9px;font-weight:700;color:#8e0000;margin-bottom:4px;text-transform:uppercase">Immediate Causes</div>
+        <div style="font-size:11px;line-height:1.6;white-space:pre-wrap">${esc(inc.immediate_causes||'Not recorded')}</div>
+      </div>
+      <div style="padding:8px">
+        <div style="font-size:9px;font-weight:700;color:#8e0000;margin-bottom:4px;text-transform:uppercase">Root Causes</div>
+        <div style="font-size:11px;line-height:1.6;white-space:pre-wrap">${esc(inc.root_causes||'Not recorded')}</div>
+      </div>
+    </div>
+  </div>
+
+  ${actions.length?`<div class="section">
+    <div class="section-title">Section 6 — Corrective &amp; Preventive Actions</div>
+    <table class="action-table">
+      <thead><tr><th>#</th><th>Action</th><th>Responsible Person</th><th>Due Date</th><th>Status</th></tr></thead>
+      <tbody>${actions.map((a,i)=>`<tr><td style="text-align:center">${i+1}</td><td>${esc(a.action)}</td><td>${esc(a.responsible||'—')}</td><td>${esc(a.due_date||'—')}</td><td style="color:#e67e22">Open</td></tr>`).join('')}</tbody>
+    </table>
+  </div>`:''}
+
+  ${photoGrid?`<div class="section">
+    <div class="section-title">Section 7 — Incident Photos</div>
+    <div class="photo-section">${photoGrid}</div>
+  </div>`:''}
+
+  <!-- SIGNATURES -->
+  <div class="sig-row">
+    <div class="sig-cell">
+      <div class="sig-label">Prepared by (HSE Officer)</div>
+      <div class="sig-name">${esc(preparedBy)}</div>
+      <div class="sig-title">HSE Engineer</div>
+      ${sigs['sig_prepared_by']?`<img src="${sigs['sig_prepared_by']}" style="max-height:38px;max-width:130px;display:block">`:`<div class="sig-line"></div>`}
+      <div style="font-size:9px;color:#888">Date: ${esc(displayDate)}</div>
+    </div>
+    <div class="sig-cell">
+      <div class="sig-label">Reviewed by (HSE Manager)</div>
+      <div class="sig-name">Abass Afolabi</div>
+      <div class="sig-title">HSE Manager</div>
+      ${sigs['sig_submitted_to']?`<img src="${sigs['sig_submitted_to']}" style="max-height:38px;max-width:130px;display:block">`:`<div class="sig-line"></div>`}
+      <div style="font-size:9px;color:#888">Date: ___________________</div>
+    </div>
+    <div class="sig-cell">
+      <div class="sig-label">Acknowledged by (Project Manager)</div>
+      <div class="sig-name">___________________________</div>
+      <div class="sig-title">Project Manager</div>
+      <div class="sig-line"></div>
+      <div style="font-size:9px;color:#888">Date: ___________________</div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span>${refNo} &nbsp;|&nbsp; Confidential — Internal HSE Document</span>
+    <span>FLAGIT HSE Platform &nbsp;|&nbsp; ${esc(displayDate)} &nbsp;|&nbsp; Page <span class="pageNum"></span></span>
+  </div>
+  <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+  <scr`+'ipt>'+`
+    const style=document.createElement('style');
+    style.textContent='@page{counter-increment:page}body{counter-reset:page}.footer-bar span:last-child .pageNum::after{content:counter(page)}';
+    document.head.appendChild(style);
+  </scr`+'ipt>'+`
+  </body></html>`;
+
+  hideProgress();
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}
 
 function editObservation(id){
   const obs=observations.find(o=>o.id===id); if(!obs) return;
