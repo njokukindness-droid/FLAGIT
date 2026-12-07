@@ -5598,6 +5598,7 @@ async function loadOwnerContent(){
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-ghost" style="padding:6px 10px;font-size:12px" onclick="ownerInviteMember('${p.id}','${esc(p.name)}')">+ Invite Member</button>
             <button class="btn btn-red" style="padding:6px 10px;font-size:12px" onclick="ownerSuspendProject('${p.id}','${esc(p.name)}')">Suspend</button>
+          <button style="padding:6px 10px;font-size:12px;border:1.5px solid #c0392b;background:#fff;color:#c0392b;border-radius:8px;cursor:pointer;font-weight:700" onclick="ownerDeleteProject('${p.id}','${esc(p.name)}')">🗑 Delete</button>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -5655,6 +5656,24 @@ async function ownerSuspendProject(projectId,projectName){
     alert(`✅ "${projectName}" suspended.`);
     await loadOwnerContent();
   }catch(err){ alert('Error: '+err.message); }
+}
+
+async function ownerDeleteProject(projectId,projectName){
+  if(!confirm(`⚠️ Permanently delete "${projectName}"?\n\nThis will delete ALL observations, incidents, photos, members and settings for this project. This cannot be undone.`)) return;
+  const confirm2=prompt(`Type the project name to confirm:\n\n"${projectName}"`);
+  if(confirm2!==projectName){ alert('Name did not match — delete cancelled.'); return; }
+  try{
+    // Delete storage photos (best-effort — won't block if some fail)
+    const {data:obsPics}=await db.from('observation_photos').select('file_path').eq('project_id',projectId);
+    const {data:incPics}=await db.from('incident_photos').select('file_path').eq('project_id',projectId);
+    const allPaths=[...(obsPics||[]),...(incPics||[])].map(r=>r.file_path).filter(Boolean);
+    if(allPaths.length) await db.storage.from('observation-photos').remove(allPaths);
+    // Delete the project row — cascades to all child tables
+    const {error}=await db.from('projects').delete().eq('id',projectId);
+    if(error) throw error;
+    alert(`✅ "${projectName}" and all its data have been permanently deleted.`);
+    await loadOwnerContent();
+  }catch(err){ alert('Error deleting project: '+err.message); }
 }
 
 window.addEventListener('load',()=>{
