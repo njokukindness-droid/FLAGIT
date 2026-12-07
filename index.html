@@ -455,7 +455,14 @@ button{cursor:pointer}
     <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:14px">
       <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--text2);margin-bottom:10px">SECTION 4 — INCIDENT NARRATIVE</div>
       <label class="field-label">What happened? (Describe in sequence)</label>
-      <textarea id="inc-narrative" rows="4" placeholder="Describe the sequence of events leading to the incident, what happened, and what occurred immediately after..." style="resize:none;margin-bottom:0"></textarea>
+      <textarea id="inc-narrative" rows="4" placeholder="Describe the sequence of events leading to the incident, what happened, and what occurred immediately after..." style="resize:none;margin-bottom:8px"></textarea>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button id="inc-ai-btn" onclick="askIncidentAI()" style="display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;border:1.5px solid var(--brand);background:var(--brand-lt);color:var(--brand-dk);font-size:12px;font-weight:700;cursor:pointer">
+          🤖 Polish with FLAGIT AI
+        </button>
+        <div id="inc-ai-status" style="display:none;font-size:12px;color:var(--brand)">✦ AI is writing…</div>
+      </div>
+      <div id="inc-ai-err" style="display:none;font-size:12px;color:var(--red);background:var(--red-lt);border-radius:7px;padding:8px 12px;margin-top:8px"></div>
     </div>
 
     <!-- SECTION 5: Causes -->
@@ -2975,6 +2982,88 @@ function showAIErr(msg){
   if(!el) return;
   el.textContent=msg; el.style.display='block';
   setTimeout(()=>el.style.display='none', 5000);
+}
+
+// ── INCIDENT AI — POLISH NARRATIVE ───────────────────
+async function askIncidentAI(){
+  const raw = document.getElementById('inc-narrative').value.trim();
+  if(!raw){ showIncAIErr('Please write a rough description of the incident first, then let AI polish it.'); return; }
+
+  const key = await getGeminiKey();
+  if(!key){ showIncAIErr('FLAGIT AI is not set up. Ask your admin to add the API key in Team Settings.'); return; }
+
+  const type = document.getElementById('inc-type').value || 'incident';
+  const loc  = document.getElementById('inc-location').value.trim() || 'site';
+  const act  = document.getElementById('inc-activity').value.trim() || '';
+  const btn  = document.getElementById('inc-ai-btn');
+  const status = document.getElementById('inc-ai-status');
+
+  btn.disabled = true;
+  status.style.display = 'inline';
+  hideBox('inc-ai-err');
+
+  try{
+    // Pick a working model
+    let groqModel = 'llama-4-scout-17b-16e-instruct';
+    try{
+      const mres = await fetch('https://api.groq.com/openai/v1/models', {
+        headers:{ 'Authorization': `Bearer ${key}` }
+      });
+      if(mres.ok){
+        const md = await mres.json();
+        const SKIP = /guard|embed|whisper|tts|vision|tool|distil|safeguard/i;
+        const pick = (md.data||[]).find(m => m.id && !SKIP.test(m.id));
+        if(pick) groqModel = pick.id;
+      }
+    }catch(_){}
+
+    const controller = new AbortController();
+    const aiTimeout = setTimeout(() => controller.abort(), 30000);
+
+    const res = await fetch(getGroqUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: groqModel,
+        max_tokens: 400,
+        messages: [
+          { role: 'system', content: 'You are a UAE construction HSE officer writing formal incident investigation reports. Rewrite rough incident descriptions into clear, professional, third-person past-tense prose suitable for a formal incident report. Keep all facts exactly as stated. Do not add or invent details. Output only the polished narrative — no headings, no bullet points, no preamble.' },
+          { role: 'user', content:
+`Incident type: ${type}
+Location: ${loc}${act ? '\nWork activity: '+act : ''}
+
+Rough description from site:
+"${raw}"
+
+Rewrite this as a formal incident narrative (3–6 sentences, third-person past tense). Start directly with the events — no intro phrase like "The following is…".`
+          }
+        ]
+      })
+    });
+    clearTimeout(aiTimeout);
+
+    const data = await res.json();
+    if(!res.ok) throw new Error(data?.error?.message || 'AI request failed.');
+    const text = data?.choices?.[0]?.message?.content?.trim();
+    if(!text) throw new Error('No response from FLAGIT AI.');
+
+    document.getElementById('inc-narrative').value = text;
+  }catch(err){
+    const msg = err.name==='AbortError'
+      ? 'AI timed out (30s). Check your connection and try again.'
+      : (err.message || 'Could not reach FLAGIT AI.');
+    showIncAIErr(msg);
+  }finally{
+    btn.disabled = false;
+    status.style.display = 'none';
+  }
+}
+function showIncAIErr(msg){
+  const el=document.getElementById('inc-ai-err');
+  if(!el) return;
+  el.textContent=msg; el.style.display='block';
+  setTimeout(()=>el.style.display='none', 6000);
 }
 
 // ── PDF REPORT ────────────────────────────────────────
