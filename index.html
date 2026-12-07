@@ -1165,7 +1165,8 @@ function renderDashboard(c){
   const totalInc=incidents.length;
   const todayInc=incidents.filter(i=>new Date(i.incident_date||i.created_at).toDateString()===today).length;
   const incInjury=incidents.filter(i=>i.incident_type==='Injury / Ill Health').length;
-  const incNearMiss=incidents.filter(i=>i.incident_type==='Near Miss').length;
+  const obsNearMiss=observations.filter(o=>o.category==='Near Miss').length;
+  const incNearMiss=incidents.filter(i=>i.incident_type==='Near Miss').length+obsNearMiss;
   const incPropDmg=incidents.filter(i=>i.incident_type==='Property Damage').length;
   const incOther=incidents.filter(i=>!['Injury / Ill Health','Near Miss','Property Damage'].includes(i.incident_type)).length;
   const incFatality=incidents.filter(i=>i.severity==='Fatality').length;
@@ -1412,7 +1413,7 @@ function renderDashboard(c){
       : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px">
           ${[
             {label:'Injury / Ill Health',val:incInjury,color:'#c0392b'},
-            {label:'Near Miss',val:incNearMiss,color:'#e67e22'},
+            {label:'Near Miss (all)',val:incNearMiss,color:'#e67e22'},
             {label:'Property Damage',val:incPropDmg,color:'#8e44ad'},
             {label:'Other Types',val:incOther,color:'#7f8c8d'},
           ].map(r=>`<div style="background:${r.color}11;border:1px solid ${r.color}33;border-radius:8px;padding:10px 12px">
