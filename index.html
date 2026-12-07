@@ -1161,6 +1161,18 @@ function renderDashboard(c){
   const highRisk=observations.filter(o=>o.severity==='High'&&o.status!=='Closed').length;
   const today=new Date().toDateString();
   const todayObs=observations.filter(o=>new Date(o.created_at).toDateString()===today).length;
+  // ── Incident stats ──────────────────────────────────
+  const totalInc=incidents.length;
+  const todayInc=incidents.filter(i=>new Date(i.incident_date||i.created_at).toDateString()===today).length;
+  const incInjury=incidents.filter(i=>i.incident_type==='Injury / Ill Health').length;
+  const incNearMiss=incidents.filter(i=>i.incident_type==='Near Miss').length;
+  const incPropDmg=incidents.filter(i=>i.incident_type==='Property Damage').length;
+  const incOther=incidents.filter(i=>!['Injury / Ill Health','Near Miss','Property Damage'].includes(i.incident_type)).length;
+  const incFatality=incidents.filter(i=>i.severity==='Fatality').length;
+  const incMajor=incidents.filter(i=>i.severity==='Major Injury').length;
+  const incMinor=incidents.filter(i=>i.severity==='Minor Injury').length;
+  const daysLostTotal=incidents.reduce((a,b)=>a+(parseInt(b.days_lost)||0),0);
+  const adoshCount=incidents.filter(i=>i.adosh_reportable).length;
   const catCounts={};
   observations.forEach(o=>{ catCounts[o.category]=(catCounts[o.category]||0)+1; });
   const cats=Object.entries(catCounts).sort((a,b)=>b[1]-a[1]);
@@ -1266,6 +1278,7 @@ function renderDashboard(c){
     {label:'NCRs',val:ncrs,color:'#8B5CF6',sub:`${ncrOpen} open · ${ncrs-ncrOpen} resolved`,icon:'◈'},
     {label:'Closed',val:closed,color:'var(--green)',sub:`${total?Math.round(closed/total*100):0}% closure rate ${trendDir}`,icon:'✓'},
     {label:'Photos',val:photos,color:'var(--blue)',sub:`${total?Math.round(photos/total*10)/10:0} avg / observation`,icon:'◉'},
+    {label:'Incidents',val:totalInc,color:'#c0392b',sub:`${adoshCount} ADOSH reportable · ${daysLostTotal} days lost`,icon:'🚨'},
   ];
 
   c.innerHTML=`
@@ -1386,13 +1399,47 @@ function renderDashboard(c){
           </div>`;}).join('')}
       </div>
     </div>`:`<div class="card" style="padding:16px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:13px">No hazard code data yet.</div>`}
+  </div>
+
+  <!-- INCIDENTS PANEL -->
+  <div class="card" style="margin-top:16px;padding:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <div style="font-size:13px;font-weight:800;letter-spacing:-.2px">🚨 Incident Summary</div>
+      ${totalInc===0?'':`<span style="font-size:11px;color:var(--text2)">${totalInc} total · ${todayInc} today</span>`}
+    </div>
+    ${totalInc===0
+      ? `<div style="text-align:center;padding:24px 0;color:var(--text2);font-size:13px">No incidents recorded for this project.</div>`
+      : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px">
+          ${[
+            {label:'Injury / Ill Health',val:incInjury,color:'#c0392b'},
+            {label:'Near Miss',val:incNearMiss,color:'#e67e22'},
+            {label:'Property Damage',val:incPropDmg,color:'#8e44ad'},
+            {label:'Other Types',val:incOther,color:'#7f8c8d'},
+          ].map(r=>`<div style="background:${r.color}11;border:1px solid ${r.color}33;border-radius:8px;padding:10px 12px">
+            <div style="font-size:11px;color:${r.color};font-weight:700;margin-bottom:2px">${r.label}</div>
+            <div style="font-size:22px;font-weight:800;color:${r.color}">${r.val}</div>
+          </div>`).join('')}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+          ${[
+            {label:'Fatalities',val:incFatality,color:'#1a1a2e',bg:'#f8d7da'},
+            {label:'Major Injuries',val:incMajor,color:'#c0392b',bg:'#fce8e6'},
+            {label:'Minor Injuries',val:incMinor,color:'#e67e22',bg:'#fef3e2'},
+            {label:'Days Lost',val:daysLostTotal,color:'#2c3e50',bg:'#eaf0fb'},
+            {label:'ADOSH Reportable',val:adoshCount,color:'#8e0000',bg:'#fce8e6'},
+          ].map(r=>`<div style="background:${r.bg};border-radius:7px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between">
+            <div style="font-size:10px;color:${r.color};font-weight:600">${r.label}</div>
+            <div style="font-size:18px;font-weight:800;color:${r.color}">${r.val}</div>
+          </div>`).join('')}
+        </div>`
+    }
   </div>`;
 
   // Apply desktop grid layouts
   const isDesktop=window.innerWidth>=900;
   if(isDesktop){
     const kpiRow=c.querySelector('.kpi-row');
-    if(kpiRow) kpiRow.style.gridTemplateColumns='repeat(6,1fr)';
+    if(kpiRow) kpiRow.style.gridTemplateColumns='repeat(7,1fr)';
     const main=c.querySelector('.dash-main');
     if(main) main.style.gridTemplateColumns='1fr 1.4fr';
     const bottom=c.querySelector('.dash-bottom');
