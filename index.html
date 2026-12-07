@@ -2531,8 +2531,8 @@ async function downloadIncidentReport(id){
   <title>Incident Report — ${refNo}</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:Arial,sans-serif;font-size:11px;color:#1a1a2e;background:#fff}
-    @page{size:A4 portrait;margin:5mm}
+    body{font-family:Arial,sans-serif;font-size:11px;color:#1a1a2e;background:#fff;padding:10mm 10mm 20mm 10mm}
+    @page{size:A4 portrait;margin:0}
     .page-header{background:#8e0000;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
     .page-header-title{font-size:14px;font-weight:700;letter-spacing:.04em}
     .page-header-sub{font-size:10px;opacity:.85;margin-top:2px}
@@ -2556,7 +2556,7 @@ async function downloadIncidentReport(id){
     .sig-name{font-size:11px;font-weight:700;margin-bottom:2px}
     .sig-title{font-size:10px;color:#555;margin-bottom:8px}
     .sig-line{border-bottom:1px solid #aaa;height:36px;margin-bottom:4px}
-    .footer-bar{position:fixed;bottom:0;left:0;right:0;background:#f0f0f0;padding:4px 12px;display:flex;justify-content:space-between;font-size:9px;color:#555;border-top:1px solid #ddd}
+    .footer-bar{position:fixed;bottom:0;left:0;right:0;background:#f0f0f0;padding:4px 10mm;display:flex;justify-content:space-between;font-size:9px;color:#555;border-top:1px solid #ddd}
     .print-btn{position:fixed;bottom:60px;right:20px;background:#8e0000;color:#fff;border:none;padding:12px 22px;border-radius:10px;font-size:14px;font-family:Arial;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.3);z-index:999}
     @media print{.print-btn{display:none}.footer-bar{position:fixed}}
   </style>
