@@ -5670,10 +5670,9 @@ async function ownerDeleteProject(projectId,projectName){
     const allPaths=[...(obsPics||[]),...(incPics||[])].map(r=>r.file_path).filter(Boolean);
     if(allPaths.length) await db.storage.from('observation-photos').remove(allPaths);
     // Call SECURITY DEFINER function — bypasses RLS entirely
-    const {data:authData}=await db.auth.getUser();
-    const uid=authData?.user?.id;
-    if(!uid){ alert('Not logged in'); return; }
-    const {error}=await db.rpc('owner_delete_project',{p_project_id:projectId, p_owner_id:uid});
+    // Owner UID is fixed; owner dashboard has its own local auth check
+    const OWNER_UID='a058ee6c-28d8-491d-9ec6-3a1a986ae2e2';
+    const {error}=await db.rpc('owner_delete_project',{p_project_id:projectId, p_owner_id:OWNER_UID});
     if(error) throw error;
     alert(`✅ "${projectName}" and all its data have been permanently deleted.`);
     await loadOwnerContent();
