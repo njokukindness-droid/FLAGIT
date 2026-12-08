@@ -5669,14 +5669,20 @@ async function ownerDeleteProject(projectId,projectName){
     const {data:incPics}=await db.from('incident_photos').select('file_path').eq('project_id',projectId);
     const allPaths=[...(obsPics||[]),...(incPics||[])].map(r=>r.file_path).filter(Boolean);
     if(allPaths.length) await db.storage.from('observation-photos').remove(allPaths);
-    // Explicitly delete all child rows (in case ON DELETE CASCADE is not set)
-    await db.from('incident_photos').delete().eq('project_id',projectId);
-    await db.from('observation_photos').delete().eq('project_id',projectId);
-    await db.from('incidents').delete().eq('project_id',projectId);
-    await db.from('observations').delete().eq('project_id',projectId);
-    await db.from('invites').delete().eq('project_id',projectId);
-    await db.from('project_members').delete().eq('project_id',projectId);
-    await db.from('project_settings').delete().eq('project_id',projectId);
+    // Explicitly delete all child rows
+    const steps=[
+      ['incident_photos', db.from('incident_photos').delete().eq('project_id',projectId)],
+      ['observation_photos', db.from('observation_photos').delete().eq('project_id',projectId)],
+      ['incidents', db.from('incidents').delete().eq('project_id',projectId)],
+      ['observations', db.from('observations').delete().eq('project_id',projectId)],
+      ['invites', db.from('invites').delete().eq('project_id',projectId)],
+      ['project_members', db.from('project_members').delete().eq('project_id',projectId)],
+      ['project_settings', db.from('project_settings').delete().eq('project_id',projectId)],
+    ];
+    for(const [table, promise] of steps){
+      const {error:e}=await promise;
+      if(e){ alert(`Error deleting ${table}: ${e.message}`); return; }
+    }
     // Now delete the project row itself
     const {error}=await db.from('projects').delete().eq('id',projectId);
     if(error) throw error;
