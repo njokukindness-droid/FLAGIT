@@ -175,7 +175,10 @@ button{cursor:pointer}
           <label class="field-label">Email address</label>
           <input type="email" id="si-email" placeholder="your@email.com" style="margin-bottom:12px" onkeydown="if(event.key==='Enter')startSignIn()" />
           <label class="field-label">Password</label>
-          <input type="password" id="si-pass" placeholder="Your password" style="margin-bottom:6px" onkeydown="if(event.key==='Enter')startSignIn()" />
+          <div style="position:relative;margin-bottom:6px">
+            <input type="password" id="si-pass" placeholder="Your password" style="width:100%;padding-right:40px;box-sizing:border-box" onkeydown="if(event.key==='Enter')startSignIn()" />
+            <span onclick="const i=document.getElementById('si-pass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:16px;user-select:none">👁</span>
+          </div>
           <div style="text-align:right;margin-bottom:16px"><span onclick="toggleForm('forgot')" style="font-size:12px;color:var(--brand);cursor:pointer">Forgot password?</span></div>
           <button class="btn btn-brand" style="width:100%;margin-bottom:10px" id="signin-btn" onclick="startSignIn()">Sign in</button>
           <div style="text-align:center;font-size:13px;color:var(--text2)">New to FLAGIT? <span onclick="toggleForm('signup')" style="color:var(--brand);cursor:pointer;font-weight:600">Create account</span></div>
@@ -5622,14 +5625,16 @@ async function ownerCreateProject(){
   if(!company||!name||!email||!role){ msg.style.display='block'; msg.style.color='var(--red)'; msg.textContent='All fields are required.'; return; }
   msg.style.display='block'; msg.style.color='var(--text2)'; msg.textContent='Creating project...';
   try{
+    // Create auth user with default password
+    const {error:authErr}=await db.rpc('owner_create_auth_user',{p_owner_id:OWNER_UID,p_email:email,p_password:'Flagit@2026!'});
+    if(authErr) throw authErr;
+    // Create project + invite
     const {data:projId,error}=await db.rpc('owner_create_project',{
       p_owner_id:OWNER_UID, p_org_name:company, p_project_name:name,
       p_admin_email:email, p_admin_role:role
     });
     if(error) throw error;
-    // Send password setup email
-    await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.href});
-    msg.style.color='var(--green)'; msg.textContent=`✅ Project "${company} — ${name}" created! Password setup email sent to ${email}.`;
+    msg.style.color='var(--green)'; msg.textContent=`✅ Project "${company} — ${name}" created!\nLogin: ${email}\nPassword: Flagit@2026!`;
     document.getElementById('new-company-name').value=''; document.getElementById('new-project-name').value=''; document.getElementById('new-admin-email').value=''; document.getElementById('new-admin-role').value='';
     await loadOwnerContent();
   }catch(err){ msg.style.color='var(--red)'; msg.textContent='Error: '+err.message; }
@@ -5640,15 +5645,17 @@ async function ownerInviteMember(projectId,projectName){
   if(!email) return;
   const role=prompt('Enter their role title:');
   if(!role) return;
+  const cleanEmail=email.trim().toLowerCase();
   try{
+    // Create auth user with default password
+    const {error:authErr}=await db.rpc('owner_create_auth_user',{p_owner_id:OWNER_UID,p_email:cleanEmail,p_password:'Flagit@2026!'});
+    if(authErr) throw authErr;
     const {error}=await db.rpc('owner_invite_member',{
       p_owner_id:OWNER_UID, p_project_id:projectId,
-      p_email:email.trim().toLowerCase(), p_role:role
+      p_email:cleanEmail, p_role:role
     });
     if(error) throw error;
-    // Send password setup email
-    await db.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:window.location.href});
-    alert(`✅ Invite added & password setup email sent to ${email}`);
+    alert(`✅ Member added!\nLogin: ${cleanEmail}\nPassword: Flagit@2026!`);
     await loadOwnerContent();
   }catch(err){ alert('Error: '+err.message); }
 }
