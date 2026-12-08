@@ -5639,7 +5639,8 @@ async function ownerInviteMember(projectId,projectName){
   const role=prompt('Enter their role title:');
   if(!role) return;
   try{
-    const {error}=await db.from('invites').insert({email:email.trim().toLowerCase(),project_id:projectId,role,status:'pending',invited_by:null});
+    const {data:{user}}=await db.auth.getUser();
+    const {error}=await db.from('invites').insert({email:email.trim().toLowerCase(),project_id:projectId,role,status:'pending',invited_by:user?.id||null});
     if(error) throw error;
     // Send password setup email
     await db.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:window.location.href});
@@ -5663,12 +5664,20 @@ async function ownerDeleteProject(projectId,projectName){
   const confirm2=prompt(`Type the project name to confirm:\n\n"${projectName}"`);
   if(confirm2!==projectName){ alert('Name did not match — delete cancelled.'); return; }
   try{
-    // Delete storage photos (best-effort — won't block if some fail)
+    // Delete storage photos (best-effort)
     const {data:obsPics}=await db.from('observation_photos').select('file_path').eq('project_id',projectId);
     const {data:incPics}=await db.from('incident_photos').select('file_path').eq('project_id',projectId);
     const allPaths=[...(obsPics||[]),...(incPics||[])].map(r=>r.file_path).filter(Boolean);
     if(allPaths.length) await db.storage.from('observation-photos').remove(allPaths);
-    // Delete the project row — cascades to all child tables
+    // Explicitly delete all child rows (in case ON DELETE CASCADE is not set)
+    await db.from('incident_photos').delete().eq('project_id',projectId);
+    await db.from('observation_photos').delete().eq('project_id',projectId);
+    await db.from('incidents').delete().eq('project_id',projectId);
+    await db.from('observations').delete().eq('project_id',projectId);
+    await db.from('invites').delete().eq('project_id',projectId);
+    await db.from('project_members').delete().eq('project_id',projectId);
+    await db.from('project_settings').delete().eq('project_id',projectId);
+    // Now delete the project row itself
     const {error}=await db.from('projects').delete().eq('id',projectId);
     if(error) throw error;
     alert(`✅ "${projectName}" and all its data have been permanently deleted.`);
