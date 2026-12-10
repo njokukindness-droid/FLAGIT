@@ -4479,6 +4479,7 @@ async function switchProject(projectId){
   localStorage.setItem(`flagit:lastProject:${currentUser.id}`,currentProject.id);
   realtimeChannels.forEach(ch=>db.removeChannel(ch));
   realtimeChannels=[];
+  trainitLoaded=false; // reload TrainIT data for the newly selected project
   renderTopBar();
   await refreshAll();
   attachRealtime();
