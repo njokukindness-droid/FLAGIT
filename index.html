@@ -328,6 +328,18 @@ button{cursor:pointer}
       <div><label class="field-label">Responsible Person</label><input type="text" id="f-responsible" placeholder="Name / role" style="margin-bottom:12px" /></div>
       <div><label class="field-label">Target Close-out Date</label><input type="date" id="f-time" style="margin-bottom:12px" /></div>
       <div style="display:flex;align-items:flex-end;padding-bottom:12px"><label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="f-ncr" /> Raise NCR</label></div>
+      <div style="display:flex;align-items:flex-end;padding-bottom:12px"><label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="f-wl" onchange="toggleWarningPanel()" /> Issue Warning Letter</label></div>
+    </div>
+    <div id="wl-panel" style="display:none;border:1px solid var(--border);border-left:3px solid #d97706;border-radius:8px;padding:12px;margin-bottom:12px;background:var(--surface2)">
+      <div style="font-size:12px;font-weight:700;margin-bottom:8px">Warning letter</div>
+      <label class="field-label">Person receiving the warning</label>
+      <input type="text" id="wl-person" list="wl-workers" autocomplete="off" placeholder="Pick from TrainIT register or type a name" oninput="wlPersonChanged()" style="margin-bottom:10px" />
+      <datalist id="wl-workers"></datalist>
+      <label class="field-label">Company / trade</label>
+      <input type="text" id="wl-company" placeholder="e.g. Civil — subcontractor" style="margin-bottom:10px" />
+      <label class="field-label">Violation / rule breached</label>
+      <input type="text" id="wl-violation" placeholder="e.g. Working at height without full-body harness" style="margin-bottom:10px" />
+      <div id="wl-status" style="font-size:12px;line-height:1.5"></div>
     </div>
     <label class="field-label" style="margin-bottom:4px">Hazard Codes (select all that apply)</label>
     <div id="hazard-code-grid" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px">
@@ -642,11 +654,12 @@ async function syncOfflineObservations(){
   let synced = 0;
   for(const rec of pending){
     try{
-      const { _localId, _synced, _photos, _queuedAt, ...payload } = rec;
+      const { _localId, _synced, _photos, _queuedAt, _warning, ...payload } = rec;
       const ncrRef = payload.is_ncr ? `NCR-${Date.now().toString().slice(-6)}` : null;
       const { data, error } = await db.from('observations').insert({ ...payload, status:'Open', ncr_ref: ncrRef }).select('id').single();
       if(error) throw error;
       const obsId = data.id;
+      if(_warning){ try{ await createWarningLetter(obsId,_warning); }catch(_){} }
       // Upload queued photos
       for(const ph of (_photos||[])){
         const blob = await fetch(ph.data).then(r => r.blob());
@@ -725,6 +738,7 @@ let myProjects=[], currentProject=null, observations=[], notifications=[], incid
 let bulkSelectMode=false, bulkSelected=new Set();
 let currentView='feed', selectedObservation=null, selectedIncident=null, realtimeChannels=[];
 let obsPhotos=[], editingObservationId=null;
+let warningLetters=[], wlWorkerId=null;
 let closeoutObsId=null, closeoutPhotos=[];
 let incidentPhotos=[], editingIncidentId=null;
 let deferredPrompt=null;
@@ -1019,7 +1033,117 @@ function renderTopBar(){
   if(nb&&nbSide){nbSide.textContent=nb.textContent;nbSide.className=nb.className;}
 }
 
-async function refreshAll(){ await Promise.all([loadObservations(),loadIncidents(),loadNotifications()]); renderContent(); }
+async function refreshAll(){ await Promise.all([loadObservations(),loadIncidents(),loadNotifications(),loadWarnings()]); renderContent(); }
+
+// ── WARNING LETTERS ──────────────────────────────────
+async function loadWarnings(){
+  try{
+    const {data,error}=await db.from('warning_letters').select('*').eq('project_id',currentProject.id).order('created_at',{ascending:true});
+    warningLetters=error?[]:(data||[]);
+  }catch(_){ warningLetters=[]; }
+}
+function wlKey(n){ return (n||'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function wlSamePerson(a,b){
+  const ka=wlKey(a), kb=wlKey(b);
+  if(!ka||!kb) return false;
+  if(ka===kb) return true;
+  const ta=ka.split(' '), tb=kb.split(' ');
+  const [sh,lo]=ta.length<=tb.length?[ta,tb]:[tb,ta];
+  return sh.length>=2 && sh.every(t=>lo.includes(t)); // "Rahul Khan" matches "Rahul Ahmed Khan"
+}
+function wlMatch(a,b){
+  if(a.worker_id&&b.worker_id) return a.worker_id===b.worker_id;
+  return wlSamePerson(a.person_name,b.person_name);
+}
+function warningsFor(name,workerId,excludeObsId){
+  const me={person_name:name,worker_id:workerId||null};
+  return warningLetters.filter(w=>w.observation_id!==excludeObsId && wlMatch(w,me));
+}
+function groupWarnings(){
+  const groups=[];
+  warningLetters.forEach(w=>{
+    const g=groups.find(g=>g.items.some(x=>wlMatch(w,x)));
+    if(g){ g.items.push(w); g.name=w.person_name; } else groups.push({name:w.person_name,items:[w]});
+  });
+  return groups;
+}
+function wlLevelLabel(n){
+  return n<=1?'First written warning':n===2?'Second written warning — final caution':'Third warning — recommend removal from site';
+}
+function wlLevelColor(n){ return n<=1?'#b45309':n===2?'#c2410c':'#991b1b'; }
+
+async function createWarningLetter(obsId,warn){
+  await loadWarnings();
+  const n=warningsFor(warn.person_name,warn.worker_id,obsId).length+1;
+  const row={project_id:currentProject.id,observation_id:obsId,worker_id:warn.worker_id||null,person_name:warn.person_name,person_key:wlKey(warn.person_name),company_trade:warn.company_trade||null,violation:warn.violation,warning_no:n,wl_ref:`WL-${Date.now().toString().slice(-6)}`,issued_by:currentProject.full_name||currentUser.email,created_by:currentUser.id};
+  const {data,error}=await db.from('warning_letters').insert(row).select('*').single();
+  if(error) throw error;
+  warningLetters.push(data);
+  return data;
+}
+
+function fillWlDatalist(){
+  const dl=document.getElementById('wl-workers'); if(!dl) return;
+  dl.innerHTML=(trainingWorkers||[]).map(w=>`<option value="${esc(w.name||'')}">${esc([w.group_name,w.role_designation].filter(Boolean).join(' · '))}</option>`).join('');
+}
+async function toggleWarningPanel(){
+  const on=document.getElementById('f-wl').checked;
+  document.getElementById('wl-panel').style.display=on?'block':'none';
+  if(on){
+    if(!trainitLoaded){ try{ await loadTrainItData(); }catch(_){} }
+    fillWlDatalist(); updateWlStatus();
+  }
+}
+function wlPersonChanged(){
+  const name=document.getElementById('wl-person').value.trim();
+  const w=(trainingWorkers||[]).find(x=>wlKey(x.name)===wlKey(name));
+  wlWorkerId=w?w.id:null;
+  const co=document.getElementById('wl-company');
+  if(w&&!co.value.trim()) co.value=[w.group_name,w.role_designation].filter(Boolean).join(' · ');
+  updateWlStatus();
+}
+function updateWlStatus(){
+  const box=document.getElementById('wl-status'); if(!box) return;
+  const name=document.getElementById('wl-person').value.trim();
+  if(!name){ box.innerHTML='<span style="color:var(--text2)">Choose or type the person to see their warning history.</span>'; return; }
+  const prior=warningsFor(name,wlWorkerId,editingObservationId);
+  const n=prior.length+1;
+  const hist=prior.map(w=>`<div style="margin-top:3px">• ${esc(w.wl_ref)} — ${esc(w.person_name)}${wlKey(w.person_name)!==wlKey(name)?' <i>(similar name)</i>':''} — ${esc(w.violation)} (${new Date(w.created_at).toLocaleDateString('en-GB')})</div>`).join('');
+  const color=wlLevelColor(n);
+  let msg=`This will be <b>warning #${n}</b> — ${wlLevelLabel(n).toLowerCase()}.`;
+  if(n>=3) msg=`🚫 <b>Warning #${n} for ${esc(name)} — recommend removal from site.</b> Notify project management.`;
+  else if(n===2) msg=`⚠ <b>Second warning</b> for ${esc(name)} — final caution. A third will trigger a removal-from-site recommendation.`;
+  box.innerHTML=`<div style="color:${color};font-weight:600">${msg}</div>${hist?`<div style="margin-top:6px;color:var(--text2)">Previous:${hist}</div>`:''}`;
+}
+function resetWarningForm(){
+  wlWorkerId=null;
+  const cb=document.getElementById('f-wl'); if(!cb) return;
+  cb.checked=false; cb.disabled=false;
+  document.getElementById('wl-panel').style.display='none';
+  ['wl-person','wl-company','wl-violation'].forEach(id=>{ const el=document.getElementById(id); el.value=''; el.disabled=false; });
+  document.getElementById('wl-status').innerHTML='';
+}
+function loadWarningFormForObs(obs){
+  resetWarningForm();
+  const w=warningLetters.find(x=>x.observation_id===obs.id); if(!w) return;
+  const cb=document.getElementById('f-wl'); cb.checked=true; cb.disabled=true;
+  document.getElementById('wl-panel').style.display='block';
+  document.getElementById('wl-person').value=w.person_name; document.getElementById('wl-company').value=w.company_trade||''; document.getElementById('wl-violation').value=w.violation;
+  ['wl-person','wl-company','wl-violation'].forEach(id=>document.getElementById(id).disabled=true);
+  document.getElementById('wl-status').innerHTML=`<span style="color:${wlLevelColor(w.warning_no)};font-weight:600">${esc(w.wl_ref)} already issued — warning #${w.warning_no}. Download it from the observation page.</span>`;
+}
+
+function renderWarningAlerts(){
+  const groups=groupWarnings();
+  const remove=groups.filter(g=>g.items.length>=3), caution=groups.filter(g=>g.items.length===2);
+  if(!remove.length&&!caution.length) return '';
+  const row=(g,color,icon,txt)=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0"><span>${icon}</span><div style="font-size:12px;line-height:1.5"><b style="color:${color}">${esc(g.name)}</b> — ${g.items.length} warning${g.items.length!==1?'s':''} (${g.items.map(i=>esc(i.wl_ref)).join(', ')}). ${txt}</div></div>`;
+  return `<div style="background:rgba(153,27,27,.07);border:1px solid rgba(153,27,27,.25);border-left:3px solid #991b1b;border-radius:8px;padding:10px 14px;margin-bottom:16px">
+    <div style="font-size:12px;font-weight:700;margin-bottom:2px">Repeat safety violations</div>
+    ${remove.map(g=>row(g,'#991b1b','🚫','Recommend removal from site.')).join('')}
+    ${caution.map(g=>row(g,'#c2410c','⚠','Final caution — next violation triggers a removal recommendation.')).join('')}
+  </div>`;
+}
 
 async function loadObservations(){
   const {data,error}=await db.from('observations').select('*,observation_comments(id,author_name,body,created_at),observation_photos(id,file_path,file_name,created_at)').eq('project_id',currentProject.id).order('created_at',{ascending:false});
@@ -1134,7 +1258,7 @@ function renderFeed(c){
         <div class="header-row" style="margin-bottom:8px">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             ${bulkSelectMode?`<input type="checkbox" ${checked?'checked':''} style="width:18px;height:18px;accent-color:var(--brand);flex-shrink:0;cursor:pointer" onclick="event.stopPropagation();toggleBulkItem('${o.id}')">`:''}
-            ${badge(o.severity,SEVERITY_STYLES[o.severity]||{})}${badge(o.status,STATUS_STYLES[o.status]||{})}${o.is_ncr?badge('NCR',{bg:'#f0e6ff',text:'#4a1a8a',border:'#c8b3f5'}):''}
+            ${badge(o.severity,SEVERITY_STYLES[o.severity]||{})}${badge(o.status,STATUS_STYLES[o.status]||{})}${o.is_ncr?badge('NCR',{bg:'#f0e6ff',text:'#4a1a8a',border:'#c8b3f5'}):''}${warningLetters.some(w=>w.observation_id===o.id)?badge('WARNING',{bg:'#fff3e0',text:'#9a4a00',border:'#f5c58a'}):''}
           </div>
           <div class="small">${formatDate(o.created_at)}</div>
         </div>
@@ -1280,6 +1404,7 @@ function renderDashboard(c){
     {label:'Open Issues',val:open,color:'var(--red)',sub:`${highRisk} high risk active`,icon:'⚠'},
     {label:'In Progress',val:inProg,color:'var(--amber)',sub:`${pendVer} pending verification`,icon:'◎'},
     {label:'NCRs',val:ncrs,color:'#8B5CF6',sub:`${ncrOpen} open · ${ncrs-ncrOpen} resolved`,icon:'◈'},
+    {label:'Warnings',val:warningLetters.length,color:'#d97706',sub:`${groupWarnings().filter(g=>g.items.length>=3).length} at 3+ · ${groupWarnings().filter(g=>g.items.length===2).length} on final caution`,icon:'✉'},
     {label:'Closed',val:closed,color:'var(--green)',sub:`${total?Math.round(closed/total*100):0}% closure rate ${trendDir}`,icon:'✓'},
     {label:'Photos',val:photos,color:'var(--blue)',sub:`${total?Math.round(photos/total*10)/10:0} avg / observation`,icon:'◉'},
     {label:'Incidents',val:totalInc,color:'#c0392b',sub:`${adoshCount} ADOSH reportable · ${daysLostTotal} days lost`,icon:'🚨'},
@@ -1323,6 +1448,8 @@ function renderDashboard(c){
       <div style="font-size:11px;color:var(--text2);margin-top:5px">${k.sub}</div>
     </div>`).join('')}
   </div>
+
+  ${renderWarningAlerts()}
 
   <!-- ALERTS STRIP if unread -->
   ${unread>0?`<div style="background:rgba(216,90,48,.08);border:1px solid rgba(216,90,48,.2);border-radius:8px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px">
@@ -1839,6 +1966,7 @@ async function renderDetail(c,obs){
         <div class="tag-box"><div class="section-label">NCR</div><div>${obs.is_ncr?'Yes':'No'}</div></div>
       </div>
       ${obs.is_ncr?`<div style="margin:10px 0 4px"><button class="btn btn-brand" style="padding:9px 16px;font-size:13px" onclick="exportNCRById('${obs.id}')">⬇ Download NCR</button></div>`:''}
+      ${(()=>{ const w=warningLetters.find(x=>x.observation_id===obs.id); if(!w) return ''; const col=wlLevelColor(w.warning_no); return `<div style="margin:10px 0 4px;border:1px solid ${col};border-left:4px solid ${col};border-radius:8px;padding:10px 12px"><div class="section-label">Warning letter</div><div style="font-size:13px;line-height:1.6"><b>${esc(w.wl_ref)}</b> · ${esc(w.person_name)}${w.company_trade?' ('+esc(w.company_trade)+')':''}<br/>Warning #${w.warning_no} — <span style="color:${col};font-weight:700">${wlLevelLabel(w.warning_no)}</span></div><button class="btn btn-brand" style="padding:9px 16px;font-size:13px;margin-top:8px" onclick="exportWarningLetterById('${obs.id}')">⬇ Download Warning Letter</button></div>`; })()}
       <div class="section-label" style="margin-top:12px">Photos</div>
       ${photoUrls.length?`<div class="photo-grid">${photoUrls.map((url,i)=>{
         const p=photos[i];
@@ -2143,6 +2271,95 @@ function exportNCR(obs, photoUrls, sigs={}, logoUrl=''){
   win.document.close();
 }
 
+// ── WARNING LETTER EXPORT ─────────────────────────────
+async function exportWarningLetterById(obsId){
+  const obs=observations.find(o=>o.id===obsId)||selectedObservation;
+  const wl=warningLetters.find(w=>w.observation_id===obsId);
+  if(!obs||!wl){ alert('Warning letter not found.'); return; }
+  const photos=obs.observation_photos||[];
+  const [photoUrls,sigsRes,projRes]=await Promise.all([
+    Promise.all(photos.map(p=>getSignedUrl(p.file_path))),
+    db.from('project_settings').select('key,value').eq('project_id',currentProject.id).in('key',['sig_prepared_by']),
+    db.from('projects').select('logo_url').eq('id',currentProject.id).single()
+  ]);
+  const sigs={}; (sigsRes.data||[]).forEach(r=>{ sigs[r.key]=r.value; });
+  const prior=warningLetters.filter(w=>w.id!==wl.id&&new Date(w.created_at)<=new Date(wl.created_at)&&wlMatch(w,wl));
+  exportWarningLetter(obs,wl,prior,photoUrls.filter(Boolean),sigs,projRes.data?.logo_url||'');
+}
+
+function exportWarningLetter(obs,wl,prior,photoUrls,sigs={},logoUrl=''){
+  const proj=currentProject;
+  const company=proj?.org_name||proj?.name||'';
+  const projName=proj?.name||'';
+  const fmt=d=>new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+  const n=wl.warning_no, col=wlLevelColor(n);
+  const title=n<=1?'FIRST WRITTEN WARNING':n===2?'SECOND WRITTEN WARNING':'THIRD WARNING';
+  const consequence=n<=1
+    ?'Any further violation of site safety requirements will result in a second written warning.'
+    :n===2
+      ?'This is a final caution. A further violation will result in a third warning and a recommendation to project management that you be removed from site.'
+      :'As this is the third written warning, the HSE Department recommends to project management that you be removed from site. The final decision rests with project management.';
+  const photoSection=(photoUrls||[]).slice(0,4).map((u,i)=>`<div style="display:inline-block;margin:4px;vertical-align:top"><img src="${u}" style="width:200px;height:150px;object-fit:cover;border:1px solid #ccc;border-radius:4px" alt="Photo ${i+1}" /></div>`).join('');
+  const priorRows=(prior||[]).map(w=>`<tr><td>${esc(w.wl_ref)}</td><td>${fmt(w.created_at)}</td><td>${esc(w.violation)}</td><td>#${w.warning_no}</td></tr>`).join('');
+  const html=`<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/><title>Warning Letter — ${esc(wl.wl_ref)}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:12px;color:#111;background:#fff;padding:30px}
+.page{max-width:780px;margin:0 auto}
+.band{background:#1a1a2e;color:#fff;padding:16px 20px;border-radius:4px 4px 0 0;display:flex;justify-content:space-between;align-items:center;border-bottom:5px solid ${col}}
+.band .t{font-size:20px;font-weight:700;letter-spacing:1px}.band .s{font-size:11px;opacity:.8;margin-top:2px}
+.ref{font-size:18px;font-weight:700;color:#ffc107}
+.level{border:1px solid #ccc;border-top:none;padding:10px 14px;font-weight:700;font-size:13px;color:#fff;background:${col};letter-spacing:.5px}
+.row{display:flex;border:1px solid #ccc;border-top:none}
+.cell{flex:1;padding:8px 12px;border-right:1px solid #ccc}.cell:last-child{border-right:none}
+.lbl{font-size:10px;font-weight:700;text-transform:uppercase;color:#555;margin-bottom:3px}.val{font-size:12px;font-weight:600}
+.sec{border:1px solid #ccc;border-top:none;padding:12px 14px}
+.sec-t{font-size:10px;font-weight:700;text-transform:uppercase;color:#555;margin-bottom:6px;border-bottom:1px solid #eee;padding-bottom:4px}
+.body{font-size:12px;line-height:1.7;color:#222}
+table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #ddd;padding:5px 8px;text-align:left}th{background:#f5f5f5}
+.sign{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid #ccc;border-top:none}
+.sc{padding:12px 14px;border-right:1px solid #ccc;min-height:60px}.sc:last-child{border-right:none}
+.sl{border-top:1px solid #999;margin-top:30px;padding-top:4px;font-size:10px;color:#777}
+.footer{margin-top:16px;text-align:center;font-size:9px;color:#aaa}
+@media print{body{padding:10px}@page{size:A4;margin:15mm}}
+</style></head><body><div class="page">
+<div class="band"><div style="display:flex;align-items:center;gap:14px">
+${logoUrl?`<img src="${logoUrl}" style="height:44px;max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:4px 8px" alt="Logo" />`:''}
+<div><div class="t">WARNING LETTER — SAFETY VIOLATION</div><div class="s">${esc(company)}${projName&&company?' — ':''}${esc(projName)}</div></div></div>
+<div class="ref">${esc(wl.wl_ref)}</div></div>
+<div class="level">${title}${n>=3?' — RECOMMENDATION FOR REMOVAL FROM SITE':n===2?' — FINAL CAUTION':''}</div>
+<div class="row">
+<div class="cell"><div class="lbl">Issued to</div><div class="val">${esc(wl.person_name)}</div></div>
+<div class="cell"><div class="lbl">Company / trade</div><div class="val">${esc(wl.company_trade||'-')}</div></div>
+<div class="cell"><div class="lbl">Date of violation</div><div class="val">${fmt(obs.created_at)}</div></div>
+<div class="cell"><div class="lbl">Date issued</div><div class="val">${fmt(wl.created_at)}</div></div>
+</div>
+<div class="row">
+<div class="cell"><div class="lbl">Location</div><div class="val">${esc(obs.location||'-')}</div></div>
+<div class="cell"><div class="lbl">Warning no.</div><div class="val">#${n}</div></div>
+<div class="cell"><div class="lbl">Issued by</div><div class="val">${esc(wl.issued_by||obs.reporter_name||'-')}</div></div>
+<div class="cell" style="flex:2"><div class="lbl">Regulatory framework</div><div class="val">ADOSH-SF CoP / UAE Federal Law No. 8 of 1980</div></div>
+</div>
+<div class="sec"><div class="sec-t">1. Violation</div>
+<div class="body">Dear ${esc(wl.person_name)},<br/><br/>On ${fmt(obs.created_at)} at ${esc(obs.location||'site')}, the following violation of site safety requirements was observed: <b>${esc(wl.violation)}</b>.</div></div>
+<div class="sec"><div class="sec-t">2. Details of observation</div><div class="body">${esc(obs.description||'No description provided.').replace(/\n/g,'<br/>')}</div></div>
+<div class="sec"><div class="sec-t">3. Required corrective action</div><div class="body">${esc(obs.recommendation||'Comply with all site safety requirements at all times.').replace(/\n/g,'<br/>')}</div></div>
+<div class="sec"><div class="sec-t">4. Warning notice</div><div class="body">This letter is formal notice that the above conduct breaches the project's health and safety requirements. ${esc(consequence)}</div></div>
+${priorRows?`<div class="sec"><div class="sec-t">5. Previous warnings on record</div><table><tr><th>Ref</th><th>Date</th><th>Violation</th><th>No.</th></tr>${priorRows}</table></div>`:''}
+${photoSection?`<div class="sec"><div class="sec-t">${priorRows?'6':'5'}. Photographic evidence</div><div>${photoSection}</div></div>`:''}
+<div class="sign">
+<div class="sc"><div class="lbl">Issued by (HSE)</div><div style="margin-top:4px;font-size:11px">${esc(wl.issued_by||obs.reporter_name||'')}</div>${sigs['sig_prepared_by']?`<div style="margin:6px 0"><img src="${sigs['sig_prepared_by']}" style="max-height:50px;max-width:160px;object-fit:contain" alt="Signature" /></div>`:'<div style="height:50px"></div>'}<div class="sl">Signature &nbsp;&nbsp; Date: ${fmt(wl.created_at)}</div></div>
+<div class="sc"><div class="lbl">Received by (acknowledgement)</div><div style="margin-top:4px;font-size:11px">${esc(wl.person_name)}</div><div style="height:50px"></div><div class="sl">Signature &nbsp;&nbsp; Date: _______________</div></div>
+<div class="sc"><div class="lbl">HSE Manager / Project Manager</div><div style="margin-top:4px;font-size:11px">&nbsp;</div><div style="height:50px"></div><div class="sl">Name &amp; signature &nbsp;&nbsp; Date: _______________</div></div>
+</div>
+<div class="footer">Generated by FLAGIT HSE Platform · ${fmt(new Date())} · ${esc(wl.wl_ref)} · Confidential — for project use only.</div>
+</div><scr\x69pt>window.onload=function(){ window.print(); }<\/scr\x69pt></body></html>`;
+  const win=window.open('','_blank','width=900,height=700');
+  if(!win){ alert('Pop-up blocked — please allow pop-ups for this site and try again.'); return; }
+  win.document.write(html); win.document.close();
+}
+
 // ── PROJECT LOGO UPLOAD (admin only) ──────────────────
 async function uploadProjectLogo(input){
   const file=input.files[0];
@@ -2279,7 +2496,7 @@ async function getSignedUrl(path){
 }
 
 // ── OBSERVATION MODAL ────────────────────────────────
-function openObservationModal(){ editingObservationId=null; hideBox('obs-err'); document.getElementById('obs-modal-title').textContent='New observation'; document.getElementById('f-cat').value='Unsafe Condition'; document.getElementById('f-loc').value=''; document.getElementById('f-sev').value='Medium'; document.getElementById('f-responsible').value=''; document.getElementById('f-time').value=''; document.getElementById('f-ncr').checked=false; document.querySelectorAll('.hc').forEach(cb=>cb.checked=false); document.getElementById('f-desc').value=''; document.getElementById('f-rec').value=''; obsPhotos=[]; renderPhotoPreview(); document.getElementById('save-obs-btn').disabled=false; document.getElementById('save-obs-btn').textContent='Save observation'; document.getElementById('obs-modal').style.display='flex'; }
+function openObservationModal(){ editingObservationId=null; hideBox('obs-err'); document.getElementById('obs-modal-title').textContent='New observation'; document.getElementById('f-cat').value='Unsafe Condition'; document.getElementById('f-loc').value=''; document.getElementById('f-sev').value='Medium'; document.getElementById('f-responsible').value=''; document.getElementById('f-time').value=''; document.getElementById('f-ncr').checked=false; resetWarningForm(); document.querySelectorAll('.hc').forEach(cb=>cb.checked=false); document.getElementById('f-desc').value=''; document.getElementById('f-rec').value=''; obsPhotos=[]; renderPhotoPreview(); document.getElementById('save-obs-btn').disabled=false; document.getElementById('save-obs-btn').textContent='Save observation'; document.getElementById('obs-modal').style.display='flex'; }
 function closeModal(){ document.getElementById('obs-modal').style.display='none'; }
 function closeModalBg(e){ if(e.target.id==='obs-modal') closeModal(); }
 
@@ -2749,6 +2966,7 @@ function editObservation(id){
   document.getElementById('f-responsible').value=obs.responsible_person||'';
   document.getElementById('f-time').value=obs.timeframe||'';
   document.getElementById('f-ncr').checked=!!obs.is_ncr;
+  loadWarningFormForObs(obs);
   const savedCodes=(obs.hazard_codes||'').split(',').map(s=>s.trim()).filter(Boolean);
   document.querySelectorAll('.hc').forEach(cb=>{ cb.checked=savedCodes.includes(cb.value); });
   document.getElementById('f-desc').value=obs.description||'';
@@ -2766,12 +2984,19 @@ async function saveObservation(){
   const sevVal=document.getElementById('f-sev').value;
   const payload={project_id:currentProject.id,category:document.getElementById('f-cat').value,location:document.getElementById('f-loc').value.trim(),severity:sevVal,hazard_codes:hazardCodes,responsible_person:document.getElementById('f-responsible').value.trim(),timeframe:document.getElementById('f-time').value,is_ncr:document.getElementById('f-ncr').checked,description:document.getElementById('f-desc').value.trim(),recommendation:document.getElementById('f-rec').value.trim(),reporter_name:currentProject.full_name||currentUser.email,created_by:currentUser.id,updated_at:new Date().toISOString()};
   if(!payload.location||!payload.description) return showError('obs-err','Location and description are required.');
+  let warn=null;
+  const wlBox=document.getElementById('f-wl');
+  if(wlBox.checked&&!wlBox.disabled){
+    const person=document.getElementById('wl-person').value.trim(), violation=document.getElementById('wl-violation').value.trim();
+    if(!person||!violation) return showError('obs-err','Warning letter needs the person\'s name and the violation.');
+    warn={person_name:person,worker_id:wlWorkerId,company_trade:document.getElementById('wl-company').value.trim(),violation};
+  }
   const btn=document.getElementById('save-obs-btn');
   btn.disabled=true; btn.textContent='Saving...';
   // ── OFFLINE PATH ──
   if(!navigator.onLine && !editingObservationId){
     try{
-      await queueObservationOffline(payload, obsPhotos);
+      await queueObservationOffline(warn?{...payload,_warning:warn}:payload, obsPhotos);
       obsPhotos=[]; closeModal();
       updateOfflineBadge();
       showToast('📶 No connection — observation saved offline and will sync automatically when you\'re back online.');
@@ -2791,6 +3016,8 @@ async function saveObservation(){
       if(error) throw error;
       obsId=data.id;
     }
+    let newWl=null, wlErr=null;
+    if(warn){ try{ newWl=await createWarningLetter(obsId,warn); }catch(e){ wlErr=e.message||'unknown error'; } }
     for(const file of obsPhotos){
       const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
       const path=`${currentProject.id}/${obsId}/${Date.now()}_${safe}`;
@@ -2803,6 +3030,10 @@ async function saveObservation(){
     await refreshAll();
     selectedObservation=observations.find(o=>o.id===obsId)||null;
     renderContent();
+    if(wlErr) showToast('⚠ Observation saved, but the warning letter failed: '+wlErr+'. Edit the observation to retry.');
+    else if(newWl&&newWl.warning_no>=3) showToast(`🚫 Warning #${newWl.warning_no} for ${newWl.person_name} — recommend removal from site.`);
+    else if(newWl&&newWl.warning_no===2) showToast(`⚠ Second warning for ${newWl.person_name} — final caution.`);
+    else if(newWl) showToast(`✅ Warning letter ${newWl.wl_ref} created.`);
   }catch(err){ showError('obs-err',err.message||'Could not save observation.'); }
   finally{ btn.disabled=false; btn.textContent=editingObservationId?'Save changes':'Save observation'; }
 }
