@@ -2312,7 +2312,7 @@ function exportWarningLetter(obs,wl,prior,photoUrls,sigs={},logoUrl='',orgName='
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;font-size:12px;color:#111;background:#fff;padding:30px}
-.page{max-width:780px;margin:0 auto}
+.page{max-width:780px;margin:0 auto;border:2px solid #1a1a2e;padding:10px}.frame{display:none}
 .band{background:#1a1a2e;color:#fff;padding:16px 20px;border-radius:4px 4px 0 0;display:flex;justify-content:space-between;align-items:center;border-bottom:5px solid ${col}}
 .band .t{font-size:20px;font-weight:700;letter-spacing:1px}.band .s{font-size:11px;opacity:.8;margin-top:2px}
 .ref{font-size:18px;font-weight:700;color:#ffc107}
@@ -2328,8 +2328,8 @@ table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid 
 .sc{padding:8px 12px;border-right:1px solid #ccc;min-height:50px}.sc:last-child{border-right:none}
 .sl{border-top:1px solid #999;margin-top:20px;padding-top:4px;font-size:10px;color:#777}
 .footer{margin-top:14px;padding-top:6px;border-top:1px solid #ddd;text-align:center;font-size:9px;color:#777}
-@media print{body{padding:0}@page{size:A4;margin:10mm}.page{padding-bottom:14mm}.footer{position:fixed;left:0;right:0;bottom:0;margin:0;background:#fff}}
-</style></head><body><div class="page">
+@media print{body{padding:0}@page{size:A4;margin:10mm}.page{border:none;padding:4mm 4mm 16mm}.frame{display:block;position:fixed;top:0;left:0;right:0;bottom:0;border:2px solid #1a1a2e}.footer{position:fixed;left:4mm;right:4mm;bottom:3mm;margin:0;background:#fff}}
+</style></head><body><div class="frame"></div><div class="page">
 <div class="band"><div style="display:flex;align-items:center;gap:14px">
 ${logoUrl?`<img src="${logoUrl}" style="height:44px;max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:4px 8px" alt="Logo" />`:''}
 <div><div class="t">WARNING LETTER — SAFETY VIOLATION</div><div class="s">${esc(subtitle)}</div></div></div>
