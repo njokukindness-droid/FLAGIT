@@ -339,6 +339,8 @@ button{cursor:pointer}
       <input type="text" id="wl-company" placeholder="e.g. Civil — subcontractor" style="margin-bottom:10px" />
       <label class="field-label">Violation / rule breached</label>
       <input type="text" id="wl-violation" placeholder="e.g. Working at height without full-body harness" style="margin-bottom:10px" />
+      <label class="field-label">Date of violation</label>
+      <input type="date" id="wl-date" style="margin-bottom:10px" />
       <div id="wl-status" style="font-size:12px;line-height:1.5"></div>
     </div>
     <label class="field-label" style="margin-bottom:4px">Hazard Codes (select all that apply)</label>
@@ -1075,7 +1077,7 @@ function wlLevelColor(n){ return n<=1?'#b45309':n===2?'#c2410c':'#991b1b'; }
 async function createWarningLetter(obsId,warn){
   await loadWarnings();
   const n=warningsFor(warn.person_name,warn.worker_id,obsId).length+1;
-  const row={project_id:currentProject.id,observation_id:obsId,worker_id:warn.worker_id||null,person_name:warn.person_name,person_key:wlKey(warn.person_name),company_trade:warn.company_trade||null,violation:warn.violation,warning_no:n,wl_ref:`WL-${Date.now().toString().slice(-6)}`,issued_by:currentProject.full_name||currentUser.email,created_by:currentUser.id};
+  const row={project_id:currentProject.id,observation_id:obsId,...(warn.violation_date?{violation_date:warn.violation_date}:{}),worker_id:warn.worker_id||null,person_name:warn.person_name,person_key:wlKey(warn.person_name),company_trade:warn.company_trade||null,violation:warn.violation,warning_no:n,wl_ref:`WL-${Date.now().toString().slice(-6)}`,issued_by:currentProject.full_name||currentUser.email,created_by:currentUser.id};
   const {data,error}=await db.from('warning_letters').insert(row).select('*').single();
   if(error) throw error;
   warningLetters.push(data);
@@ -1120,7 +1122,7 @@ function resetWarningForm(){
   const cb=document.getElementById('f-wl'); if(!cb) return;
   cb.checked=false; cb.disabled=false;
   document.getElementById('wl-panel').style.display='none';
-  ['wl-person','wl-company','wl-violation'].forEach(id=>{ const el=document.getElementById(id); el.value=''; el.disabled=false; });
+  ['wl-person','wl-company','wl-violation','wl-date'].forEach(id=>{ const el=document.getElementById(id); el.value=''; el.disabled=false; });
   document.getElementById('wl-status').innerHTML='';
 }
 function loadWarningFormForObs(obs){
@@ -1129,7 +1131,7 @@ function loadWarningFormForObs(obs){
   const cb=document.getElementById('f-wl'); cb.checked=true; cb.disabled=true;
   document.getElementById('wl-panel').style.display='block';
   document.getElementById('wl-person').value=w.person_name; document.getElementById('wl-company').value=w.company_trade||''; document.getElementById('wl-violation').value=w.violation;
-  ['wl-person','wl-company','wl-violation'].forEach(id=>document.getElementById(id).disabled=true);
+  document.getElementById('wl-date').value=w.violation_date||''; ['wl-person','wl-company','wl-violation','wl-date'].forEach(id=>document.getElementById(id).disabled=true);
   document.getElementById('wl-status').innerHTML=`<span style="color:${wlLevelColor(w.warning_no)};font-weight:600">${esc(w.wl_ref)} already issued — warning #${w.warning_no}. Download it from the observation page.</span>`;
 }
 
@@ -2297,6 +2299,7 @@ function exportWarningLetter(obs,wl,prior,photoUrls,sigs={},logoUrl='',orgName='
   const fmt=d=>new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const n=wl.warning_no, col=wlLevelColor(n);
   const title=n<=1?'FIRST WRITTEN WARNING':n===2?'SECOND WRITTEN WARNING':'THIRD WARNING';
+  const vdate=wl.violation_date?wl.violation_date+'T12:00:00':obs.created_at;
   const consequence=n<=1
     ?'Any further violation of site safety requirements will result in a second written warning.'
     :n===2
@@ -2335,7 +2338,7 @@ ${logoUrl?`<img src="${logoUrl}" style="height:44px;max-width:120px;object-fit:c
 <div class="row">
 <div class="cell"><div class="lbl">Issued to</div><div class="val">${esc(wl.person_name)}</div></div>
 <div class="cell"><div class="lbl">Company / trade</div><div class="val">${esc(wl.company_trade||'-')}</div></div>
-<div class="cell"><div class="lbl">Date of violation</div><div class="val">${fmt(obs.created_at)}</div></div>
+<div class="cell"><div class="lbl">Date of violation</div><div class="val">${fmt(vdate)}</div></div>
 <div class="cell"><div class="lbl">Date issued</div><div class="val">${fmt(wl.created_at)}</div></div>
 </div>
 <div class="row">
@@ -2345,7 +2348,7 @@ ${logoUrl?`<img src="${logoUrl}" style="height:44px;max-width:120px;object-fit:c
 <div class="cell" style="flex:2"><div class="lbl">Regulatory framework</div><div class="val">Dubai Municipality Code of Practice / Project HSE Plan / ADOSH-SF CoP / UAE Federal Law No. 8 of 1980</div></div>
 </div>
 <div class="sec"><div class="sec-t">1. Violation</div>
-<div class="body">Dear ${esc(wl.person_name)},<br/><br/>On ${fmt(obs.created_at)} at ${esc(obs.location||'site')}, the following violation of site safety requirements was observed: <b>${esc(wl.violation)}</b>.</div></div>
+<div class="body">Dear ${esc(wl.person_name)},<br/><br/>On ${fmt(vdate)} at ${esc(obs.location||'site')}, the following violation of site safety requirements was observed: <b>${esc(wl.violation)}</b>.</div></div>
 <div class="sec"><div class="sec-t">2. Details of observation</div><div class="body">${esc(obs.description||'No description provided.').replace(/\n/g,'<br/>')}</div></div>
 <div class="sec"><div class="sec-t">3. Required corrective action</div><div class="body">${esc(obs.recommendation||'Comply with all site safety requirements at all times.').replace(/\n/g,'<br/>')}</div></div>
 <div class="sec"><div class="sec-t">4. Warning notice</div><div class="body">This letter is formal notice that the above conduct breaches the project's health and safety requirements. ${esc(consequence)}</div></div>
@@ -3212,7 +3215,8 @@ async function saveObservation(){
   if(wlBox.checked&&!wlBox.disabled){
     const person=document.getElementById('wl-person').value.trim(), violation=document.getElementById('wl-violation').value.trim();
     if(!person||!violation) return showError('obs-err','Warning letter needs the person\'s name and the violation.');
-    warn={person_name:person,worker_id:wlWorkerId,company_trade:document.getElementById('wl-company').value.trim(),violation};
+    const vd=document.getElementById('wl-date').value; const todayStr=new Date().toLocaleDateString('en-CA');
+    warn={person_name:person,worker_id:wlWorkerId,company_trade:document.getElementById('wl-company').value.trim(),violation,violation_date:(vd&&vd<todayStr)?vd:null};
   }
   const btn=document.getElementById('save-obs-btn');
   btn.disabled=true; btn.textContent='Saving...';
