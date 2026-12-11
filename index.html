@@ -2342,7 +2342,7 @@ ${logoUrl?`<img src="${logoUrl}" style="height:44px;max-width:120px;object-fit:c
 <div class="cell"><div class="lbl">Location</div><div class="val">${esc(obs.location||'-')}</div></div>
 <div class="cell"><div class="lbl">Warning no.</div><div class="val">#${n}</div></div>
 <div class="cell"><div class="lbl">Issued by</div><div class="val">${esc(wl.issued_by||obs.reporter_name||'-')}</div></div>
-<div class="cell" style="flex:2"><div class="lbl">Regulatory framework</div><div class="val">ADOSH-SF CoP / UAE Federal Law No. 8 of 1980</div></div>
+<div class="cell" style="flex:2"><div class="lbl">Regulatory framework</div><div class="val">Dubai Municipality Code of Practice / Project HSE Plan / ADOSH-SF CoP / UAE Federal Law No. 8 of 1980</div></div>
 </div>
 <div class="sec"><div class="sec-t">1. Violation</div>
 <div class="body">Dear ${esc(wl.person_name)},<br/><br/>On ${fmt(obs.created_at)} at ${esc(obs.location||'site')}, the following violation of site safety requirements was observed: <b>${esc(wl.violation)}</b>.</div></div>
