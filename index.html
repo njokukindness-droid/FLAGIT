@@ -5915,15 +5915,15 @@ Generate the TNA with these sections:
 6. RECORD-KEEPING REQUIREMENTS (what records to maintain per UAE HSE requirements)
 7. TNA REVIEW & UPDATE TRIGGERS (conditions that should prompt a TNA update)
 
-Format clearly with section headers in CAPITALS. Be specific and practical. Reference actual UAE HSE regulatory documents where applicable.`;
+Format clearly with numbered section headers in CAPITALS (e.g. 1. EXECUTIVE SUMMARY). Use plain markdown pipe tables for tabular sections, with no backslash escapes. Do not repeat the report title or prepared-by lines. Complete ALL seven sections. Be specific and practical. Reference actual UAE HSE regulatory documents where applicable.`;
 
     const controller=new AbortController();
-    const aiTimeout=setTimeout(()=>controller.abort(),60000);
+    const aiTimeout=setTimeout(()=>controller.abort(),150000);
     const res=await fetch(getGroqUrl(),{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
       signal:controller.signal,
-      body:JSON.stringify({model:groqModel,max_tokens:2000,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}]})
+      body:JSON.stringify({model:groqModel,max_tokens:7000,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}]})
     });
     clearTimeout(aiTimeout);
     const data=await res.json();
@@ -5945,7 +5945,7 @@ Format clearly with section headers in CAPITALS. Be specific and practical. Refe
     document.getElementById('tna-output-section').style.display='block';
     document.getElementById('tna-output-section').scrollIntoView({behavior:'smooth',block:'start'});
   }catch(err){
-    const msg=err.name==='AbortError'?'AI timed out (60s). The report is long — please try again.':(err.message||'Could not reach FLAGIT AI.');
+    const msg=err.name==='AbortError'?'AI timed out. The report is long — please try again.':(err.message||'Could not reach FLAGIT AI.');
     errEl.textContent=msg;
     errEl.style.display='block';
   }finally{
@@ -5955,45 +5955,187 @@ Format clearly with section headers in CAPITALS. Be specific and practical. Refe
 
 async function exportTNADocx(){
   if(!tnaResult){ alert('Generate a TNA report first.'); return; }
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, PageOrientation } = window.docx;
+  const { Document, Packer, Paragraph, TextRun, AlignmentType, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, Header, Footer, PageNumber, VerticalAlign, TableLayoutType } = window.docx;
   const r = tnaResult;
+  const NAVY='1A3A5C', BLUE='185FA5', GREY='666666', BAND='F3F6FA', RULE='C9D3DF';
+  const PAGE_W=11906, MARGIN=900, CONTENT_W=PAGE_W-2*MARGIN; // A4, DXA
+  const FONT='Arial';
+  const none={style:BorderStyle.NONE,size:0,color:'FFFFFF'};
+  const hair={style:BorderStyle.SINGLE,size:4,color:RULE};
 
-  const lines = r.text.split('\n');
-  const paras = [];
+  // ── inline markdown: **bold**, *italic* ──
+  const runs=(text,o={})=>{
+    const out=[]; const re=/\*\*(.+?)\*\*|\*(.+?)\*/g; let last=0,m;
+    const clean=s=>s.replace(/‑/g,'-');
+    const push=(t,extra)=>{ if(t) out.push(new TextRun({text:clean(t),font:FONT,size:o.size||20,color:o.color,bold:o.bold,italics:o.italics,...extra})); };
+    while((m=re.exec(text))){ push(text.slice(last,m.index)); if(m[1]!==undefined) push(m[1],{bold:true}); else push(m[2],{italics:true}); last=re.lastIndex; }
+    push(text.slice(last));
+    return out.length?out:[new TextRun({text:'',font:FONT,size:o.size||20})];
+  };
+  const strip=s=>s.replace(/\*\*/g,'').replace(/^#+\s*/,'').replace(/^\*+|\*+$/g,'').trim();
 
-  // Cover page header
-  paras.push(new Paragraph({ children:[new TextRun({text:'TRAINING NEEDS ANALYSIS REPORT',bold:true,size:36,color:'1A3A5C',font:'Arial'})], alignment:AlignmentType.CENTER, spacing:{after:200} }));
-  paras.push(new Paragraph({ children:[new TextRun({text:r.company||r.site,bold:true,size:28,font:'Arial'})], alignment:AlignmentType.CENTER, spacing:{after:120} }));
-  paras.push(new Paragraph({ children:[new TextRun({text:`Site: ${r.site}  |  Prepared by: ${r.prepBy||'HSE Team'}  |  Date: ${r.tnaDate}`,size:20,color:'666666',font:'Arial'})], alignment:AlignmentType.CENTER, spacing:{after:120} }));
-  paras.push(new Paragraph({ children:[new TextRun({text:`Regulatory Framework: ${r.regs}  |  Review Period: ${r.period}`,size:20,color:'666666',font:'Arial'})], alignment:AlignmentType.CENTER, spacing:{after:400} }));
+  // ── cover ──
+  const cover=[];
+  cover.push(new Table({
+    width:{size:CONTENT_W,type:WidthType.DXA}, columnWidths:[CONTENT_W], layout:TableLayoutType.FIXED,
+    rows:[new TableRow({children:[new TableCell({
+      width:{size:CONTENT_W,type:WidthType.DXA},
+      shading:{type:ShadingType.CLEAR,color:'auto',fill:NAVY},
+      margins:{top:300,bottom:300,left:360,right:360},
+      borders:{top:none,bottom:{style:BorderStyle.SINGLE,size:24,color:'F05A28'},left:none,right:none},
+      children:[
+        new Paragraph({children:[new TextRun({text:'TRAINING NEEDS ANALYSIS',bold:true,size:40,color:'FFFFFF',font:FONT})],spacing:{after:80}}),
+        new Paragraph({children:[new TextRun({text:r.company||r.site,size:26,color:'DCE6F2',font:FONT})]})
+      ]})]})]
+  }));
+  cover.push(new Paragraph({spacing:{after:160},children:[]}));
+  const half=Math.floor(CONTENT_W/2);
+  const infoCell=(label,value,w)=>new TableCell({
+    width:{size:w,type:WidthType.DXA}, margins:{top:90,bottom:90,left:140,right:140},
+    borders:{top:hair,bottom:hair,left:hair,right:hair}, shading:{type:ShadingType.CLEAR,color:'auto',fill:BAND},
+    children:[
+      new Paragraph({children:[new TextRun({text:label.toUpperCase(),bold:true,size:15,color:GREY,font:FONT})],spacing:{after:30}}),
+      new Paragraph({children:[new TextRun({text:String(value||'-'),bold:true,size:20,font:FONT})]})
+    ]});
+  cover.push(new Table({
+    width:{size:CONTENT_W,type:WidthType.DXA}, columnWidths:[half,CONTENT_W-half], layout:TableLayoutType.FIXED,
+    rows:[
+      new TableRow({children:[infoCell('Site / project',r.site,half),infoCell('Date',r.tnaDate,CONTENT_W-half)]}),
+      new TableRow({children:[infoCell('Prepared by',r.prepBy||'HSE Team',half),infoCell('Review period',r.period,CONTENT_W-half)]}),
+      new TableRow({children:[new TableCell({
+        columnSpan:2,width:{size:CONTENT_W,type:WidthType.DXA}, margins:{top:90,bottom:90,left:140,right:140},
+        borders:{top:hair,bottom:hair,left:hair,right:hair}, shading:{type:ShadingType.CLEAR,color:'auto',fill:BAND},
+        children:[
+          new Paragraph({children:[new TextRun({text:'REGULATORY FRAMEWORK',bold:true,size:15,color:GREY,font:FONT})],spacing:{after:30}}),
+          new Paragraph({children:[new TextRun({text:String(r.regs||'-'),bold:true,size:20,font:FONT})]})
+        ]})]})
+    ]
+  }));
 
-  // FLAGIT data summary box
-  paras.push(new Paragraph({ children:[new TextRun({text:'FLAGIT Hazard Exposure Summary',bold:true,size:22,color:'185fa5',font:'Arial'})], spacing:{before:200,after:80} }));
-  paras.push(new Paragraph({ children:[new TextRun({text:`Total observations: ${r.obsCount}  |  By severity: ${r.sevSummary||'—'}`,size:20,font:'Arial'})], spacing:{after:80} }));
-  if(r.catList) paras.push(new Paragraph({ children:[new TextRun({text:`Top hazard categories: ${r.catList}`,size:20,font:'Arial'})], spacing:{after:200} }));
-
-  // Parse the AI text into paragraphs
-  lines.forEach(line=>{
-    const trimmed=line.trim();
-    if(!trimmed){ paras.push(new Paragraph({spacing:{after:60}})); return; }
-    // Section headings (ALL CAPS lines)
-    if(trimmed===trimmed.toUpperCase()&&trimmed.length>3&&/[A-Z]{3}/.test(trimmed)){
-      paras.push(new Paragraph({ children:[new TextRun({text:trimmed,bold:true,size:24,color:'1A3A5C',font:'Arial'})], spacing:{before:300,after:100} }));
-    } else if(trimmed.startsWith('•')||trimmed.startsWith('-')){
-      paras.push(new Paragraph({ children:[new TextRun({text:trimmed.replace(/^[•\-]\s*/,''),size:20,font:'Arial'})], bullet:{level:0}, spacing:{after:60} }));
-    } else {
-      paras.push(new Paragraph({ children:[new TextRun({text:trimmed,size:20,font:'Arial'})], spacing:{after:80} }));
-    }
+  // FLAGIT exposure summary
+  const h2=(t)=>new Paragraph({
+    children:[new TextRun({text:t,bold:true,size:26,color:NAVY,font:FONT})],
+    spacing:{before:320,after:120}, keepNext:true,
+    border:{bottom:{style:BorderStyle.SINGLE,size:8,color:'F05A28',space:4}}
   });
+  cover.push(h2('FLAGIT hazard exposure summary'));
+  cover.push(new Paragraph({children:[new TextRun({text:'Total observations: ',size:20,font:FONT,color:GREY}),new TextRun({text:String(r.obsCount),bold:true,size:20,font:FONT})],spacing:{after:60}}));
+  cover.push(new Paragraph({children:[new TextRun({text:'By severity: ',size:20,font:FONT,color:GREY}),new TextRun({text:r.sevSummary||'-',bold:true,size:20,font:FONT})],spacing:{after:60}}));
+  if(r.catList) cover.push(new Paragraph({children:[new TextRun({text:'Top hazard categories: ',size:20,font:FONT,color:GREY}),new TextRun({text:r.catList,size:20,font:FONT})],spacing:{after:120}}));
+
+  // ── body parsing ──
+  const lines=r.text.replace(/\r/g,'').replace(/\\([*_#|\-])/g,'$1').split('\n');
+  const body=[];
+  const isRule=s=>/^[-*_=\s]{2,}$/.test(s) || /^[-•*]\s*[-–—]+$/.test(s);
+  const isSep=s=>/^\|?[\s\-:|]+\|?$/.test(s) && s.includes('-') && s.includes('|');
+  const headingText=s=>{
+    let t=s.trim();
+    const md=/^#{1,4}\s+/.test(t);
+    t=t.replace(/^#{1,4}\s+/,'');
+    const bareBold=/^\*\*(.+)\*\*:?$/.test(t) && !t.slice(2,-2).includes('**');
+    t=strip(t).replace(/:$/,'');
+    const caps=t.length>3 && /[A-Z]{3}/.test(t) && t===t.toUpperCase();
+    return (md||caps||(bareBold&&/^\d+[.)]\s/.test(t)))?t:null;
+  };
+  const titleCase=t=>{
+    const m=t.match(/^(\d+[.)]\s*)?([^(]*)(\(.*\))?\s*$/); if(!m) return t;
+    const main=m[2].trim(); if(main!==main.toUpperCase()) return t;
+    const low=main.charAt(0)+main.slice(1).toLowerCase().replace(/\b(hse|tna|ptw|dm|cop|tg|ppe|uae|bbs|flagit)\b/g,x=>x.toUpperCase());
+    return (m[1]||'')+low+(m[3]?' '+m[3].replace(/^\((.)/,(x,c)=>'('+c.toUpperCase()).replace(/\bq(\d)\b/g,'Q$1'):'');
+  };
+
+  const weights=(rows,sz)=>{
+    const n=Math.max(...rows.map(x=>x.length));
+    const avg=new Array(n).fill(5), minW=new Array(n).fill(0);
+    rows.forEach((row,ri)=>row.forEach((c,i)=>{
+      const txt=strip(c); avg[i]+=Math.min(txt.length,70)*(ri===0?0.6:1)/rows.length;
+      const longest=Math.min(Math.max(0,...txt.split(/\s+/).map(w=>w.length)),16);
+      minW[i]=Math.max(minW[i],Math.ceil(longest*sz*5.8+220));
+    }));
+    let total=minW.reduce((a,b)=>a+b,0);
+    if(total>CONTENT_W){ const k=CONTENT_W/total; return minW.map((v,i)=>i<n-1?Math.floor(v*k):CONTENT_W-minW.slice(0,n-1).reduce((a,b)=>a+Math.floor(b*k),0)); }
+    const sum=avg.reduce((a,b)=>a+b,0), spare=CONTENT_W-total;
+    const dx=avg.map((v,i)=>minW[i]+Math.floor(spare*v/sum));
+    dx[n-1]+=CONTENT_W-dx.reduce((a,b)=>a+b,0);
+    return dx;
+  };
+  const prio={critical:['FDE4E1','B3261E'],high:['FFF0D6','9A5B00'],medium:['E3EEFB','185FA5'],low:['E6F4EA','1E7B3A']};
+  const makeTable=(rows)=>{
+    const n=Math.max(...rows.map(x=>x.length));
+    rows=rows.map(x=>{ const a=x.slice(); while(a.length<n) a.push(''); return a; });
+    const sz=n>=6?16:18;
+    const colW=weights(rows,sz);
+    const priCol=rows[0].findIndex(c=>/priority/i.test(c));
+    const trs=rows.map((row,ri)=>new TableRow({
+      tableHeader:ri===0, cantSplit:true,
+      children:row.map((cell,ci)=>{
+        const head=ri===0;
+        let fill=head?NAVY:(ri%2===0?BAND:'FFFFFF'), color=head?'FFFFFF':undefined, bold=head;
+        if(!head && ci===priCol){ const k=Object.keys(prio).find(k=>strip(cell).toLowerCase().startsWith(k)); if(k){ fill=prio[k][0]; color=prio[k][1]; bold=true; } }
+        return new TableCell({
+          width:{size:colW[ci],type:WidthType.DXA}, verticalAlign:VerticalAlign.TOP,
+          margins:{top:70,bottom:70,left:90,right:90},
+          shading:{type:ShadingType.CLEAR,color:'auto',fill},
+          borders:{top:hair,bottom:hair,left:hair,right:hair},
+          children:[new Paragraph({children:runs(cell,{size:sz,color,bold}),spacing:{line:250}})]
+        });
+      })
+    }));
+    return new Table({width:{size:CONTENT_W,type:WidthType.DXA},columnWidths:colW,layout:TableLayoutType.FIXED,rows:trs});
+  };
+
+  let i=0, seenSection=false;
+  while(i<lines.length){
+    const raw=lines[i]; const t=raw.trim(); i++;
+    if(!t||isRule(t)) continue;
+    // table block
+    if(t.startsWith('|')){
+      const block=[t];
+      while(i<lines.length){ const nx=lines[i].trim(); if(!nx){ i++; continue; } if(nx.startsWith('|')){ block.push(nx); i++; } else break; }
+      const rows=block.filter(l=>!isSep(l)).map(l=>{ let c=l.replace(/^\||\|$/g,'').split('|').map(x=>x.trim()); return c; });
+      if(rows.length){ body.push(makeTable(rows)); body.push(new Paragraph({spacing:{after:120},children:[]})); }
+      continue;
+    }
+    const h=headingText(t);
+    if(h){
+      // skip the AI's own duplicate title block before the first numbered section
+      if(!seenSection && !/^\d/.test(h)) continue;
+      seenSection=true;
+      body.push(h2(titleCase(h)));
+      continue;
+    }
+    if(!seenSection) continue; // AI preamble / duplicate "Prepared by" lines
+    // bullets
+    const bm=t.match(/^(?:[-•]|\*(?!\*))\s+(.*)$/);
+    if(bm){ body.push(new Paragraph({children:runs(bm[1]),bullet:{level:0},spacing:{after:60}})); continue; }
+    const nm=t.match(/^(\d+)[.)]\s+(.*)$/);
+    if(nm){ body.push(new Paragraph({children:[new TextRun({text:nm[1]+'.  ',bold:true,size:20,font:FONT,color:NAVY}),...runs(nm[2])],indent:{left:360,hanging:360},spacing:{after:70}})); continue; }
+    body.push(new Paragraph({children:runs(t),spacing:{after:100,line:290}}));
+  }
+
+  const hdr=new Header({children:[new Paragraph({
+    children:[new TextRun({text:`${r.company||r.site}  |  Training Needs Analysis`,size:16,color:GREY,font:FONT})],
+    border:{bottom:{style:BorderStyle.SINGLE,size:4,color:RULE,space:4}}
+  })]});
+  const ftr=new Footer({children:[new Paragraph({
+    alignment:AlignmentType.CENTER,
+    children:[
+      new TextRun({text:`Generated by FLAGIT TrainIT  |  ${r.tnaDate}  |  Page `,size:15,color:GREY,font:FONT}),
+      new TextRun({children:[PageNumber.CURRENT],size:15,color:GREY,font:FONT}),
+      new TextRun({text:' of ',size:15,color:GREY,font:FONT}),
+      new TextRun({children:[PageNumber.TOTAL_PAGES],size:15,color:GREY,font:FONT})
+    ]
+  })]});
 
   const doc=new Document({
     creator:'FLAGIT TrainIT',
-    title:`TNA — ${r.company||r.site} — ${r.tnaDate}`,
+    title:`TNA - ${r.company||r.site} - ${r.tnaDate}`,
+    styles:{default:{document:{run:{font:FONT,size:20}}}},
     sections:[{
-      properties:{},
-      children:paras
-    }],
-    styles:{default:{document:{run:{font:'Arial',size:20}}}}
+      properties:{page:{size:{width:PAGE_W,height:16838},margin:{top:1100,bottom:1000,left:MARGIN,right:MARGIN,header:500,footer:450}}},
+      headers:{default:hdr}, footers:{default:ftr},
+      children:[...cover,...body]
+    }]
   });
 
   const blob=await Packer.toBlob(doc);
