@@ -5955,8 +5955,20 @@ Format clearly with numbered section headers in CAPITALS (e.g. 1. EXECUTIVE SUMM
 
 async function exportTNADocx(){
   if(!tnaResult){ alert('Generate a TNA report first.'); return; }
-  const { Document, Packer, Paragraph, TextRun, AlignmentType, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, Header, Footer, PageNumber, VerticalAlign, TableLayoutType } = window.docx;
+  const { ImageRun, Document, Packer, Paragraph, TextRun, AlignmentType, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, Header, Footer, PageNumber, VerticalAlign, TableLayoutType } = window.docx;
   const r = tnaResult;
+  // company logo (stored per project as a data URI)
+  let logo=null;
+  try{
+    const {data:pj}=await db.from('projects').select('logo_url').eq('id',currentProject.id).single();
+    const lu=pj?.logo_url||currentProject?.logo_url||'';
+    if(lu){
+      const blob=await (await fetch(lu)).blob();
+      const bytes=new Uint8Array(await blob.arrayBuffer());
+      const dims=await new Promise(res=>{ const im=new Image(); im.onload=()=>res({w:im.naturalWidth||1,h:im.naturalHeight||1}); im.onerror=()=>res(null); im.src=URL.createObjectURL(blob); });
+      if(dims){ const k=Math.min(130/dims.w,64/dims.h); logo={bytes,type:/png/i.test(blob.type)?'png':/gif/i.test(blob.type)?'gif':'jpg',w:Math.max(20,Math.round(dims.w*k)),h:Math.max(20,Math.round(dims.h*k))}; }
+    }
+  }catch(_){ logo=null; }
   const NAVY='1A3A5C', BLUE='185FA5', GREY='666666', BAND='F3F6FA', RULE='C9D3DF';
   const PAGE_W=11906, MARGIN=900, CONTENT_W=PAGE_W-2*MARGIN; // A4, DXA
   const FONT='Arial';
@@ -5976,17 +5988,25 @@ async function exportTNADocx(){
 
   // ── cover ──
   const cover=[];
+  const LOGO_W=2300, textW=logo?CONTENT_W-LOGO_W:CONTENT_W;
+  const bannerBorders={top:none,bottom:{style:BorderStyle.SINGLE,size:24,color:'F05A28'},left:none,right:none};
+  const bannerCells=[new TableCell({
+    width:{size:textW,type:WidthType.DXA}, verticalAlign:VerticalAlign.CENTER,
+    shading:{type:ShadingType.CLEAR,color:'auto',fill:NAVY},
+    margins:{top:300,bottom:300,left:360,right:360}, borders:bannerBorders,
+    children:[
+      new Paragraph({children:[new TextRun({text:'TRAINING NEEDS ANALYSIS',bold:true,size:40,color:'FFFFFF',font:FONT})],spacing:{after:80}}),
+      new Paragraph({children:[new TextRun({text:r.company||r.site,size:26,color:'DCE6F2',font:FONT})]})
+    ]})];
+  if(logo) bannerCells.push(new TableCell({
+    width:{size:LOGO_W,type:WidthType.DXA}, verticalAlign:VerticalAlign.CENTER,
+    shading:{type:ShadingType.CLEAR,color:'auto',fill:'FFFFFF'},
+    margins:{top:120,bottom:120,left:120,right:120}, borders:{...bannerBorders,top:{style:BorderStyle.SINGLE,size:4,color:NAVY},right:{style:BorderStyle.SINGLE,size:4,color:NAVY}},
+    children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new ImageRun({data:logo.bytes,type:logo.type,transformation:{width:logo.w,height:logo.h}})]})]
+  }));
   cover.push(new Table({
-    width:{size:CONTENT_W,type:WidthType.DXA}, columnWidths:[CONTENT_W], layout:TableLayoutType.FIXED,
-    rows:[new TableRow({children:[new TableCell({
-      width:{size:CONTENT_W,type:WidthType.DXA},
-      shading:{type:ShadingType.CLEAR,color:'auto',fill:NAVY},
-      margins:{top:300,bottom:300,left:360,right:360},
-      borders:{top:none,bottom:{style:BorderStyle.SINGLE,size:24,color:'F05A28'},left:none,right:none},
-      children:[
-        new Paragraph({children:[new TextRun({text:'TRAINING NEEDS ANALYSIS',bold:true,size:40,color:'FFFFFF',font:FONT})],spacing:{after:80}}),
-        new Paragraph({children:[new TextRun({text:r.company||r.site,size:26,color:'DCE6F2',font:FONT})]})
-      ]})]})]
+    width:{size:CONTENT_W,type:WidthType.DXA}, columnWidths:logo?[textW,LOGO_W]:[CONTENT_W], layout:TableLayoutType.FIXED,
+    rows:[new TableRow({children:bannerCells})]
   }));
   cover.push(new Paragraph({spacing:{after:160},children:[]}));
   const half=Math.floor(CONTENT_W/2);
