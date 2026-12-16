@@ -3667,11 +3667,25 @@ async function generateDailyReport(dateStr){
     try{
       const {data,error}=await db.storage.from(STORAGE_BUCKET).download(filePath);
       if(error||!data){ console.warn('download error:',error); return null; }
-      return await new Promise((resolve,reject)=>{
+      const full=await new Promise((resolve,reject)=>{
         const reader=new FileReader();
         reader.onloadend=()=>resolve(reader.result);
         reader.onerror=reject;
         reader.readAsDataURL(data);
+      });
+      // Shrink to keep the PDF small enough to email (phone photos are often 3-8 MB each)
+      return await new Promise(resolve=>{
+        const img=new Image();
+        img.onload=()=>{
+          const MAXPX=800, k=Math.min(1,MAXPX/Math.max(img.naturalWidth,img.naturalHeight));
+          if(k>=1 && data.size<300000){ resolve(full); return; }
+          const cv=document.createElement('canvas');
+          cv.width=Math.max(1,Math.round(img.naturalWidth*k)); cv.height=Math.max(1,Math.round(img.naturalHeight*k));
+          const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(img,0,0,cv.width,cv.height);
+          resolve(cv.toDataURL('image/jpeg',0.72));
+        };
+        img.onerror=()=>resolve(full);
+        img.src=full;
       });
     }catch(e){ console.warn('photoToBase64 failed:',e); return null; }
   }
