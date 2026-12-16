@@ -4799,7 +4799,26 @@ async function generateReport(){
   doc.setFontSize(8); doc.setFont('helvetica','normal');
   const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
   doc.text(orgName,margin,9); doc.text(`Project: ${currentProject.name}`,W/2,10,{align:'center'});
-  doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')}`,W-margin,9,{align:'right'});
+  // Organisation logo (per project, fetched fresh) in a white panel at the right of the banner
+  let hdrRight=W-margin;
+  try{
+    const {data:pj}=await db.from('projects').select('logo_url').eq('id',currentProject.id).single();
+    const lu=pj?.logo_url||currentProject.logo_url||null;
+    const lb=lu?await fetchImageAsBase64(lu):null;
+    if(lb){
+      const dim=await new Promise(res=>{const im=new Image(); im.onload=()=>res({w:im.naturalWidth||1,h:im.naturalHeight||1}); im.onerror=()=>res(null); im.src=lb;});
+      if(dim){
+        const panelW=34,panelH=12,pad=1.2, boxW=panelW-2*pad, boxH=panelH-2*pad;
+        const k=Math.min(boxW/dim.w,boxH/dim.h), lw=dim.w*k, lh=dim.h*k;
+        const px=W-margin-panelW;
+        doc.setFillColor(255,255,255); doc.rect(px,1,panelW,panelH,'F');
+        doc.addImage(lb,lb.startsWith('data:image/png')?'PNG':'JPEG',px+(panelW-lw)/2,1+(panelH-lh)/2,lw,lh);
+        hdrRight=px-4;
+      }
+    }
+  }catch(e){ console.warn('tracker logo failed',e); }
+  doc.setTextColor(255,255,255);
+  doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')}`,hdrRight,9,{align:'right'});
 
   let y=18;
   const cols=[
