@@ -1,4 +1,4 @@
-const CACHE = 'flagit-v20261128';
+const CACHE = 'flagit-v20261218';
 const SHELL = [
   '/',
   '/manifest.json',
