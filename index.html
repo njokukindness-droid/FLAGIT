@@ -3708,7 +3708,7 @@ async function generateDailyReport(dateStr){
   if(!dayObs.length){ alert(`No observations found for ${dateStr}.`); return; }
 
   const totalPhotos=observations.filter(o=>o.created_at&&o.created_at.slice(0,10)===dateStr).reduce((n,o)=>n+(o.observation_photos||[]).length,0);
-  showProgress(`Preparing PDF… downloading photos (0/${totalPhotos})`);
+  showProgress(`Preparing PDF (build 18Dec-B)… downloading photos (0/${totalPhotos})`);
   let photoDone=0;
 
   // Load signatures
@@ -3736,7 +3736,15 @@ async function generateDailyReport(dateStr){
           const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(img,0,0,cv.width,cv.height);
           resolve(cv.toDataURL('image/jpeg',0.75));
         };
-        img.onerror=()=>resolve(full);
+        img.onerror=async()=>{
+          try{
+            const bm=await createImageBitmap(data);
+            const k=Math.min(1,1400/Math.max(bm.width,bm.height));
+            const cv=document.createElement('canvas'); cv.width=Math.round(bm.width*k); cv.height=Math.round(bm.height*k);
+            const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(bm,0,0,cv.width,cv.height);
+            resolve(cv.toDataURL('image/jpeg',0.75));
+          }catch(e){ resolve(data.size<1500000?full:null); }
+        };
         img.src=full;
       });
     }catch(e){ console.warn('photoToBase64 failed:',e); return null; }
