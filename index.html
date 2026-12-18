@@ -3701,6 +3701,7 @@ async function fetchImageAsBase64(url){
 
 async function generateDailyReport(dateStr){
   document.getElementById('daily-report-picker')?.remove();
+  if(await isNewBuildAvailable()){ alert('A newer version of FLAGIT is available. The app will reload now. Please generate the report again afterwards.'); location.reload(); return; }
   if(!dateStr){ alert('Please select a date'); return; }
   const {jsPDF}=window.jspdf;
   const dayObs=observations.filter(o=>o.created_at&&o.created_at.slice(0,10)===dateStr);
@@ -6421,7 +6422,34 @@ async function ownerDeleteProject(projectId,projectName){
   }catch(err){ alert('Error deleting project: '+err.message); }
 }
 
+// ── Keep long-open sessions on the latest version ──
+async function fetchBuildHash(){
+  const t=await (await fetch('/?b='+Date.now(),{cache:'no-store'})).text();
+  let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0;
+  return h+':'+t.length;
+}
+async function isNewBuildAvailable(){
+  try{ if(!window._buildHash||!navigator.onLine) return false; return (await fetchBuildHash())!==window._buildHash; }
+  catch(e){ return false; }
+}
+function showUpdateBanner(){
+  if(document.getElementById('sw-update-banner')) return;
+  const banner=document.createElement('div');
+  banner.id='sw-update-banner';
+  banner.style.cssText='position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#1a73e8;color:#fff;padding:12px 20px;border-radius:24px;font-size:14px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.4);z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap';
+  banner.innerHTML='🔄 New version available <button onclick="location.reload()" style="background:#fff;color:#1a73e8;border:none;border-radius:12px;padding:6px 14px;font-weight:700;cursor:pointer;font-size:13px">Refresh</button>';
+  document.body.appendChild(banner);
+}
+async function checkForNewBuild(){ if(await isNewBuildAvailable()) showUpdateBanner(); }
+function swUpdate(){
+  if(window._swWaiting){ window._swWaiting.postMessage('SKIP_WAITING'); }
+  navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload());
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkForNewBuild(); });
+setInterval(checkForNewBuild,5*60*1000);
+
 window.addEventListener('load',()=>{
+  fetchBuildHash().then(h=>{ window._buildHash=h; }).catch(()=>{});
   init();
   if('serviceWorker'in navigator){
     navigator.serviceWorker.register('/sw.js').then(reg=>{
@@ -6445,10 +6473,6 @@ window.addEventListener('load',()=>{
       // Check for updates every 60 seconds while app is open
       setInterval(()=>reg.update(),60000);
     }).catch(err=>console.log('SW failed:',err));
-  }
-  function swUpdate(){
-    if(window._swWaiting){ window._swWaiting.postMessage('SKIP_WAITING'); }
-    navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload());
   }
 });
 </script>
