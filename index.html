@@ -4125,15 +4125,24 @@ async function generatePrintReport(dateStr){
   win.document.write('<html><head><title>Preparing report…</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f5f7fa"><p style="font-size:16px;color:#00467F">⏳ Preparing your report, please wait…</p></body></html>');
 
   const totalPhotos=dayObs.reduce((n,o)=>n+(o.observation_photos||[]).length,0);
-  showProgress(`Preparing report… (0/${totalPhotos} photos)`);
+  showProgress(`Preparing report (build 21Dec)… (0/${totalPhotos} photos)`);
   let photoDone=0;
 
-  // Fetch all photos at full resolution — no canvas downscaling
+  // Photos stay large on the page, but the embedded pixels are capped (1600px, JPEG) so the saved PDF is emailable
   async function fetchThumb(filePath){
     try{
       const {data,error}=await db.storage.from(STORAGE_BUCKET).download(filePath);
       if(error||!data) return null;
-      return await new Promise((res,rej)=>{const r=new FileReader();r.onloadend=()=>res(r.result);r.onerror=rej;r.readAsDataURL(data);});
+      try{
+        const bm=await createImageBitmap(data);
+        const k=Math.min(1,1600/Math.max(bm.width,bm.height));
+        const cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(bm.width*k)); cv.height=Math.max(1,Math.round(bm.height*k));
+        const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(bm,0,0,cv.width,cv.height);
+        return cv.toDataURL('image/jpeg',0.78);
+      }catch(e){
+        if(data.size>1500000) return null;
+        return await new Promise((res,rej)=>{const r=new FileReader();r.onloadend=()=>res(r.result);r.onerror=rej;r.readAsDataURL(data);});
+      }
     }catch(e){ return null; }
   }
 
