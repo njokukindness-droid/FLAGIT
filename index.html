@@ -4114,7 +4114,7 @@ async function _loadSigs(){
 // ── PRINT / FAST PDF REPORT ───────────────────────────────────
 function _printLoaderHTML(){
   const css='body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 38%,#ffffff 0%,#e9eff6 60%,#dbe4ef 100%);font-family:Arial,sans-serif;color:#00467F;overflow:hidden}'
-   +'svg{width:min(260px,60vw);height:auto;filter:drop-shadow(0 18px 18px rgba(0,40,90,.25))}.st{font-size:17px;font-weight:700;margin-top:10px;text-align:center;padding:0 16px}.sub{font-size:13px;color:#667;margin-top:6px;text-align:center}'
+   +'svg{width:min(130px,40vw);height:auto;filter:drop-shadow(0 18px 18px rgba(0,40,90,.25))}.st{font-size:17px;font-weight:700;margin-top:10px;text-align:center;padding:0 16px}.sub{font-size:13px;color:#667;margin-top:6px;text-align:center}'
    +'@keyframes stamp{0%,52%,100%{transform:translate(0,0) rotate(0)}24%{transform:translate(10px,36px) rotate(8deg)}}'
    +'@keyframes grow{0%{transform:scaleY(.1)}60%,100%{transform:scaleY(1)}}'
    +'@keyframes ln{0%,20%{stroke-dashoffset:70}70%,100%{stroke-dashoffset:0}}'
@@ -4182,7 +4182,7 @@ function _printLoaderHTML(){
    +'</g></svg>';
   const js='var m=["Putting on the hard hat…","Collecting the photos…","Shrinking photos so the email goes through…","Checking the risk ratings…","Stamping approvals…","Chasing the last signature…","Nearly there — tidy site, tidy report…"],i=0;setInterval(function(){i=(i+1)%m.length;document.getElementById("sub").textContent=m[i]},2600);';
   return '<html><head><title>Preparing report…</title><style>'+css+'</style></head><body>'+svg
-   +'<div class="st" id="st">Preparing your report (build 21Dec-F)…</div><div class="sub" id="sub">Putting on the hard hat…</div>'
+   +'<div class="st" id="st">Preparing your report (build 21Dec-G)…</div><div class="sub" id="sub">Putting on the hard hat…</div>'
    +'<scr\x69pt>'+js+'<\/scr\x69pt></body></html>';
 }
 
