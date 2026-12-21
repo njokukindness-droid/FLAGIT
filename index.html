@@ -4131,7 +4131,7 @@ async function _generatePrintReport(dateStr){
   // doesn't treat it as a pop-up. We'll write content into it once ready.
   const win=window._printWin=window.open('','_blank');
   if(!win){ alert('Please allow pop-ups for getflagit.com in your browser, then try again.'); return; }
-  win.document.write('<html><head><title>Preparing report…</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f5f7fa"><p style="font-size:16px;color:#00467F">⏳ Preparing your report, please wait…</p></body></html>');
+  win.document.write('<html><head><title>Preparing report…</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f5f7fa"><p style="font-size:16px;color:#00467F">⏳ Preparing your report (build 21Dec-C), please wait…</p></body></html>');
 
   const totalPhotos=dayObs.reduce((n,o)=>n+(o.observation_photos||[]).length,0);
   showProgress(`Preparing report (build 21Dec)… (0/${totalPhotos} photos)`);
