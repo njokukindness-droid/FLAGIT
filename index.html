@@ -4113,6 +4113,15 @@ async function _loadSigs(){
 
 // ── PRINT / FAST PDF REPORT ───────────────────────────────────
 async function generatePrintReport(dateStr){
+  try{ await _generatePrintReport(dateStr); }
+  catch(e){
+    console.error('Print report failed:',e);
+    try{ hideProgress&&hideProgress(); }catch(_){}
+    try{ if(window._printWin&&!window._printWin.closed){ window._printWin.document.body.innerHTML='<div style="font-family:Arial;padding:32px;color:#b00020"><b>Report failed:</b> '+String(e&&e.message||e).replace(/</g,'&lt;')+'<br><br>Close this tab, refresh FLAGIT and try again.</div>'; } }catch(_){}
+    alert('Report failed: '+(e&&e.message||e));
+  }
+}
+async function _generatePrintReport(dateStr){
   document.getElementById('daily-report-picker')?.remove();
   if(!dateStr){ alert('Please select a date'); return; }
   const dayObs=observations.filter(o=>o.created_at&&o.created_at.slice(0,10)===dateStr);
@@ -4120,7 +4129,7 @@ async function generatePrintReport(dateStr){
 
   // Open the tab IMMEDIATELY (synchronously, before any async work) so Chrome
   // doesn't treat it as a pop-up. We'll write content into it once ready.
-  const win=window.open('','_blank');
+  const win=window._printWin=window.open('','_blank');
   if(!win){ alert('Please allow pop-ups for getflagit.com in your browser, then try again.'); return; }
   win.document.write('<html><head><title>Preparing report…</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f5f7fa"><p style="font-size:16px;color:#00467F">⏳ Preparing your report, please wait…</p></body></html>');
 
