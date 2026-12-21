@@ -4112,6 +4112,41 @@ async function _loadSigs(){
 }
 
 // ── PRINT / FAST PDF REPORT ───────────────────────────────────
+function _printLoaderHTML(){
+  const css='body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f5f7fa;font-family:Arial,sans-serif;color:#00467F}'
+   +'svg{width:min(460px,86vw);height:auto}.st{font-size:17px;font-weight:700;margin-top:8px;text-align:center;padding:0 16px}.sub{font-size:13px;color:#667;margin-top:6px;text-align:center}'
+   +'@keyframes stamp{0%,55%,100%{transform:translateY(0)}25%{transform:translateY(34px)}}'
+   +'@keyframes grow{0%{transform:scaleY(.12)}60%,100%{transform:scaleY(1)}}'
+   +'@keyframes ln{0%,20%{stroke-dashoffset:60}70%,100%{stroke-dashoffset:0}}'
+   +'@keyframes pop{0%,28%{opacity:0;transform:scale(1.6)}34%,60%{opacity:1;transform:scale(1)}85%,100%{opacity:0}}'
+   +'@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'
+   +'@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}'
+   +'.arm{animation:stamp 2.2s ease-in-out infinite}.sheet{transform-origin:250px 190px;animation:grow 4.4s ease-out infinite}'
+   +'.l{stroke-dasharray:60;animation:ln 4.4s ease-out infinite}.ok{transform-origin:262px 150px;animation:pop 2.2s ease-out infinite}'
+   +'.body{animation:bob 1.1s ease-in-out infinite}.eye{transform-origin:center;transform-box:fill-box;animation:blink 3s infinite}';
+  const svg='<svg viewBox="0 0 360 230" xmlns="http://www.w3.org/2000/svg">'
+   +'<rect x="0" y="196" width="360" height="34" fill="#dfe6ee"/><rect x="190" y="186" width="150" height="10" rx="3" fill="#00467F"/>'
+   +'<g class="sheet"><rect x="205" y="70" width="120" height="116" rx="4" fill="#fff" stroke="#00467F" stroke-width="2"/>'
+   +'<rect x="205" y="70" width="120" height="16" rx="4" fill="#00467F"/>'
+   +'<line class="l" x1="215" y1="100" x2="300" y2="100" stroke="#9fb3c8" stroke-width="4" stroke-linecap="round"/>'
+   +'<line class="l" x1="215" y1="114" x2="312" y2="114" stroke="#9fb3c8" stroke-width="4" stroke-linecap="round" style="animation-delay:.3s"/>'
+   +'<rect x="215" y="126" width="38" height="26" rx="3" fill="#cfd9e4"/><rect x="259" y="126" width="38" height="26" rx="3" fill="#cfd9e4"/>'
+   +'<line class="l" x1="215" y1="166" x2="290" y2="166" stroke="#9fb3c8" stroke-width="4" stroke-linecap="round" style="animation-delay:.6s"/></g>'
+   +'<g class="ok"><circle cx="262" cy="150" r="20" fill="none" stroke="#1e9e57" stroke-width="5"/><path d="M252 150l7 8 14-17" fill="none" stroke="#1e9e57" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>'
+   +'<g class="body"><rect x="86" y="120" width="70" height="78" rx="14" fill="#ff7a00"/><rect x="86" y="146" width="70" height="8" fill="#e8eef5"/><rect x="86" y="170" width="70" height="8" fill="#e8eef5"/>'
+   +'<rect x="100" y="196" width="16" height="12" rx="3" fill="#333"/><rect x="126" y="196" width="16" height="12" rx="3" fill="#333"/>'
+   +'<circle cx="121" cy="92" r="30" fill="#e0a77c"/><g class="eye"><circle cx="110" cy="92" r="3.5" fill="#222"/><circle cx="132" cy="92" r="3.5" fill="#222"/></g>'
+   +'<path d="M110 106q11 9 22 0" fill="none" stroke="#8a4b2a" stroke-width="3" stroke-linecap="round"/>'
+   +'<path d="M88 80a33 33 0 0 1 66 0z" fill="#ffc400"/><rect x="82" y="78" width="78" height="8" rx="4" fill="#f0b000"/><rect x="116" y="52" width="10" height="26" rx="4" fill="#f0b000"/>'
+   +'<rect x="60" y="130" width="30" height="40" rx="3" fill="#fff" stroke="#00467F" stroke-width="2" transform="rotate(-10 75 150)"/><line x1="66" y1="140" x2="84" y2="137" stroke="#9fb3c8" stroke-width="3"/><line x1="67" y1="149" x2="85" y2="146" stroke="#9fb3c8" stroke-width="3"/>'
+   +'<g class="arm"><rect x="150" y="128" width="62" height="14" rx="7" fill="#ff7a00"/><rect x="206" y="104" width="22" height="26" rx="4" fill="#7a4a2a"/><rect x="204" y="128" width="26" height="9" rx="3" fill="#c0392b"/></g></g>'
+   +'</svg>';
+  const js='var m=["Putting on the hard hat…","Collecting the photos…","Shrinking photos so the email goes through…","Checking the risk ratings…","Stamping approvals…","Chasing the last signature…","Nearly there — tidy site, tidy report…"],i=0;setInterval(function(){i=(i+1)%m.length;document.getElementById("sub").textContent=m[i]},2600);';
+  return '<html><head><title>Preparing report…</title><style>'+css+'</style></head><body>'+svg
+   +'<div class="st" id="st">Preparing your report (build 21Dec-D)…</div><div class="sub" id="sub">Putting on the hard hat…</div>'
+   +'<scr\x69pt>'+js+'<\/scr\x69pt></body></html>';
+}
+
 async function generatePrintReport(dateStr){
   try{ await _generatePrintReport(dateStr); }
   catch(e){
@@ -4131,7 +4166,7 @@ async function _generatePrintReport(dateStr){
   // doesn't treat it as a pop-up. We'll write content into it once ready.
   const win=window._printWin=window.open('','_blank');
   if(!win){ alert('Please allow pop-ups for getflagit.com in your browser, then try again.'); return; }
-  win.document.write('<html><head><title>Preparing report…</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f5f7fa"><p style="font-size:16px;color:#00467F">⏳ Preparing your report (build 21Dec-C), please wait…</p></body></html>');
+  win.document.write(_printLoaderHTML());
 
   const totalPhotos=dayObs.reduce((n,o)=>n+(o.observation_photos||[]).length,0);
   showProgress(`Preparing report (build 21Dec)… (0/${totalPhotos} photos)`);
@@ -4300,6 +4335,7 @@ async function _generatePrintReport(dateStr){
 
 // ── PROGRESS TOAST ────────────────────────────────────────────
 function showProgress(msg){
+  try{ const w=window._printWin; if(w&&!w.closed){ const e=w.document.getElementById('st'); if(e) e.textContent=msg; } }catch(_){}
   let el=document.getElementById('_gen-progress');
   if(!el){
     el=document.createElement('div');
