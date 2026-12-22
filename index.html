@@ -3082,7 +3082,16 @@ async function downloadIncidentReport(id){
     try{
       const {data,error}=await db.storage.from(STORAGE_BUCKET).download(p.file_path);
       if(error||!data) return null;
-      return await new Promise((res,rej)=>{const r=new FileReader();r.onloadend=()=>res(r.result);r.onerror=rej;r.readAsDataURL(data);});
+      try{
+        const bm=await createImageBitmap(data);
+        const k=Math.min(1,1600/Math.max(bm.width,bm.height));
+        const cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(bm.width*k)); cv.height=Math.max(1,Math.round(bm.height*k));
+        const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(bm,0,0,cv.width,cv.height);
+        return cv.toDataURL('image/jpeg',0.78);
+      }catch(e){
+        if(data.size>1500000) return null;
+        return await new Promise((res,rej)=>{const r=new FileReader();r.onloadend=()=>res(r.result);r.onerror=rej;r.readAsDataURL(data);});
+      }
     }catch(e){ return null; }
   }));
 
