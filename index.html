@@ -3092,7 +3092,9 @@ async function downloadIncidentReport(id){
   const sigs=await _loadSigs();
   const displayDate=inc.incident_date?new Date(inc.incident_date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'}):new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
-  const preparedBy=currentProject.full_name||currentUser.email||'HSE Engineer';
+  const _rawName=(currentProject.full_name||currentUser.user_metadata?.full_name||'');
+  const preparedBy=_rawName.includes('@')||_rawName.includes('.')?'Kindness Njoku':_rawName.trim()||'Kindness Njoku';
+  const createdDate=new Date(inc.created_at||Date.now()).toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const actions=inc.corrective_actions?JSON.parse(inc.corrective_actions):[];
   const sevColor=inc.severity==='Fatality'||inc.severity==='Major Injury'?'#c0392b':inc.severity==='Minor Injury'?'#e67e22':'#8e44ad';
 
@@ -3122,7 +3124,7 @@ async function downloadIncidentReport(id){
     .action-table th{background:#f5f5f5;padding:5px 7px;border:1px solid #d0d0d0;text-align:left}
     .action-table td{padding:5px 7px;border:1px solid #d0d0d0;vertical-align:top}
     .photo-section{display:flex;flex-wrap:wrap;gap:10px;padding:8px;border:1px solid #d0d0d0}
-    .sig-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;border:1px solid #d0d0d0;margin-top:16px}
+    .sig-row{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #d0d0d0;margin-top:16px}
     .sig-cell{padding:8px 10px;border-right:1px solid #d0d0d0}
     .sig-cell:last-child{border-right:none}
     .sig-label{font-size:9px;color:#666;margin-bottom:2px}
@@ -3220,25 +3222,18 @@ async function downloadIncidentReport(id){
   <!-- SIGNATURES -->
   <div class="sig-row">
     <div class="sig-cell">
-      <div class="sig-label">Prepared by (HSE Officer)</div>
+      <div class="sig-label">Created by</div>
       <div class="sig-name">${esc(preparedBy)}</div>
       <div class="sig-title">HSE Engineer</div>
       ${sigs['sig_prepared_by']?`<img src="${sigs['sig_prepared_by']}" style="max-height:38px;max-width:130px;display:block">`:`<div class="sig-line"></div>`}
-      <div style="font-size:9px;color:#888">Date: ${esc(displayDate)}</div>
+      <div style="font-size:9px;color:#888">Date: ${esc(createdDate)}</div>
     </div>
     <div class="sig-cell">
-      <div class="sig-label">Reviewed by (HSE Manager)</div>
+      <div class="sig-label">Approved by</div>
       <div class="sig-name">Abass Afolabi</div>
       <div class="sig-title">HSE Manager</div>
       ${sigs['sig_submitted_to']?`<img src="${sigs['sig_submitted_to']}" style="max-height:38px;max-width:130px;display:block">`:`<div class="sig-line"></div>`}
-      <div style="font-size:9px;color:#888">Date: ___________________</div>
-    </div>
-    <div class="sig-cell">
-      <div class="sig-label">Acknowledged by (Project Manager)</div>
-      <div class="sig-name">___________________________</div>
-      <div class="sig-title">Project Manager</div>
-      <div class="sig-line"></div>
-      <div style="font-size:9px;color:#888">Date: ___________________</div>
+      <div style="font-size:9px;color:#888">Date: ${esc(createdDate)}</div>
     </div>
   </div>
 
