@@ -443,6 +443,7 @@ button{cursor:pointer}
         <div><label class="field-label">Time of Incident *</label><input type="time" id="inc-time" style="margin-bottom:12px" /></div>
         <div><label class="field-label">Exact Location *</label><input type="text" id="inc-location" placeholder="e.g. Plot 78, Level 2, Laydown Area" style="margin-bottom:12px" /></div>
         <div><label class="field-label">Work Activity at Time</label><input type="text" id="inc-activity" placeholder="e.g. Excavation, Scaffolding erection" style="margin-bottom:12px" /></div>
+        <div style="grid-column:1/-1"><label class="field-label">Created by (name shown on the report)</label><input type="text" id="inc-reported-by" placeholder="Your name as it should appear on the report" style="margin-bottom:12px" /></div>
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
         <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-adosh-reportable" /> ADOSH Reportable</label>
@@ -2796,6 +2797,7 @@ function openIncidentModal(){
   document.getElementById('inc-time').value=new Date().toTimeString().slice(0,5);
   document.getElementById('inc-location').value='';
   document.getElementById('inc-activity').value='';
+  document.getElementById('inc-reported-by').value=(currentProject.full_name&&!currentProject.full_name.includes('@')?currentProject.full_name:(currentUser?.user_metadata?.full_name||currentProject.full_name||currentUser?.email||''));
   document.getElementById('inc-adosh-reportable').checked=false;
   document.getElementById('inc-client-notified').checked=false;
   document.getElementById('inc-pmt-involved').checked=false;
@@ -2879,7 +2881,7 @@ function editIncident(id){
   set('inc-type',inc.incident_type); toggleIncidentSections();
   set('inc-severity',inc.severity);
   set('inc-date',inc.incident_date); set('inc-time',inc.incident_time?String(inc.incident_time).slice(0,5):'');
-  set('inc-location',inc.location); set('inc-activity',inc.work_activity);
+  set('inc-location',inc.location); set('inc-activity',inc.work_activity); set('inc-reported-by',inc.reported_by);
   document.getElementById('inc-adosh-reportable').checked=!!inc.adosh_reportable;
   document.getElementById('inc-client-notified').checked=!!inc.client_notified;
   document.getElementById('inc-pmt-involved').checked=!!inc.pmt_involved;
@@ -2940,11 +2942,11 @@ async function saveIncident(){
     immediate_causes:document.getElementById('inc-immediate-causes').value.trim()||null,
     root_causes:document.getElementById('inc-root-causes').value.trim()||null,
     corrective_actions:actions.length?JSON.stringify(actions):null,
-    reported_by:currentProject.full_name||currentUser.email,
+    reported_by:document.getElementById('inc-reported-by').value.trim()||currentProject.full_name||currentUser.email,
     created_by:currentUser.id,
     updated_at:new Date().toISOString(),
   };
-  if(editingIncidentId){ delete payload.created_by; delete payload.reported_by; }
+  if(editingIncidentId){ delete payload.created_by; }
 
   try{
     let incidentId;
@@ -3092,8 +3094,7 @@ async function downloadIncidentReport(id){
   const sigs=await _loadSigs();
   const displayDate=inc.incident_date?new Date(inc.incident_date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'}):new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
-  const _rawName=(currentProject.full_name||currentUser.user_metadata?.full_name||'');
-  const preparedBy=_rawName.includes('@')||_rawName.includes('.')?'Kindness Njoku':_rawName.trim()||'Kindness Njoku';
+  const preparedBy=(inc.reported_by&&inc.reported_by.trim())||currentProject.full_name||currentUser.email||'';
   const createdDate=new Date(inc.created_at||Date.now()).toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const actions=inc.corrective_actions?JSON.parse(inc.corrective_actions):[];
   const sevColor=inc.severity==='Fatality'||inc.severity==='Major Injury'?'#c0392b':inc.severity==='Minor Injury'?'#e67e22':'#8e44ad';
