@@ -547,6 +547,11 @@ button{cursor:pointer}
       <div style="font-size:13px;color:var(--text2);margin-top:4px">Add a close-out photo to show corrective action taken</div>
     </div>
     <div id="closeout-err" class="error-box"></div>
+    <div style="margin-bottom:14px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">How was this closed? <span style="color:var(--brand)">*</span></div>
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer"><input type="radio" name="closeout-type" value="implemented" style="margin-top:3px;accent-color:var(--green)"><span><b>Closed: action implemented</b><br><span style="font-size:12px;color:var(--text2)">The recommended action, or an equivalent fix, was carried out on site.</span></span></label>
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:10px;cursor:pointer"><input type="radio" name="closeout-type" value="completed" style="margin-top:3px;accent-color:var(--green)"><span><b>Closed: work completed</b><br><span style="font-size:12px;color:var(--text2)">The hazard is gone because the work was finished, but the recommended action was not implemented.</span></span></label>
+    </div>
     <div id="closeout-photo-preview" class="photo-grid" style="margin-bottom:12px"></div>
     <div class="upload-actions">
       <label class="upload-chip">Upload photo <input type="file" id="closeout-photos-device" accept="image/*" multiple style="display:none" onchange="previewCloseoutPhotos(this)" /></label>
@@ -759,7 +764,7 @@ let bulkSelectMode=false, bulkSelected=new Set();
 let currentView='feed', selectedObservation=null, selectedIncident=null, realtimeChannels=[];
 let obsPhotos=[], editingObservationId=null;
 let warningLetters=[], wlWorkerId=null;
-let closeoutObsId=null, closeoutPhotos=[];
+let closeoutObsId=null, closeoutPhotos=[], closeoutPatch=null;
 let incidentPhotos=[], editingIncidentId=null;
 let deferredPrompt=null;
 const signedUrlCache=new Map();
@@ -781,6 +786,9 @@ function showSuccess(id,text){ const el=document.getElementById(id); if(!el)retu
 function hideBox(id){ const el=document.getElementById(id); if(!el)return; el.style.display='none'; el.textContent=''; }
 function showBox(id,msg){ const el=document.getElementById(id); if(!el)return; el.textContent=msg; el.style.display='block'; }
 function avatarHTML(name='U',size=34){ const i=(name||'U').split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase(); return `<div class="avatar" style="width:${size}px;height:${size}px;font-size:${size*0.38}px">${i}</div>`; }
+const CLOSEOUT_TYPES={implemented:'Closed: action implemented',completed:'Closed: work completed'};
+function closeTypeLabel(o){ return (o&&o.status==='Closed'&&CLOSEOUT_TYPES[o.closeout_type])||''; }
+function closeTypeBadge(o){ const t=o&&o.status==='Closed'?o.closeout_type:''; if(!CLOSEOUT_TYPES[t]) return ''; return t==='implemented'?badge('Action implemented',{bg:'#e6f3e8',text:'#1a6b2a',border:'#a8d5b0'}):badge('Work completed',{bg:'#fff4e0',text:'#9a5a00',border:'#f5d08a'}); }
 function badge(label,s){ return `<span class="badge" style="background:${s.bg};color:${s.text};border:1px solid ${s.border||s.bg}">${label}</span>`; }
 function formatDate(ts){ if(!ts)return''; return new Date(ts).toLocaleString(); }
 function slugify(name){ return String(name||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80); }
@@ -1313,7 +1321,7 @@ function renderFeed(c){
         <div class="header-row" style="margin-bottom:8px">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             ${bulkSelectMode?`<input type="checkbox" ${checked?'checked':''} style="width:18px;height:18px;accent-color:var(--brand);flex-shrink:0;cursor:pointer" onclick="event.stopPropagation();toggleBulkItem('${o.id}')">`:''}
-            ${badge(o.severity,SEVERITY_STYLES[o.severity]||{})}${badge(o.status,STATUS_STYLES[o.status]||{})}${o.is_ncr?badge('NCR',{bg:'#f0e6ff',text:'#4a1a8a',border:'#c8b3f5'}):''}${warningLetters.some(w=>w.observation_id===o.id)?badge('WARNING',{bg:'#fff3e0',text:'#9a4a00',border:'#f5c58a'}):''}
+            ${badge(o.severity,SEVERITY_STYLES[o.severity]||{})}${badge(o.status,STATUS_STYLES[o.status]||{})}${closeTypeBadge(o)}${o.is_ncr?badge('NCR',{bg:'#f0e6ff',text:'#4a1a8a',border:'#c8b3f5'}):''}${warningLetters.some(w=>w.observation_id===o.id)?badge('WARNING',{bg:'#fff3e0',text:'#9a4a00',border:'#f5c58a'}):''}
           </div>
           <div class="small">${formatDate(o.created_at)}</div>
         </div>
@@ -2011,7 +2019,7 @@ async function renderDetail(c,obs){
     <div class="card" style="margin-bottom:12px">
       <div class="header-row">
         <div><div class="small" style="margin-bottom:4px">${formatDate(obs.created_at)}</div><div style="font-size:18px;font-weight:700">${esc(obs.category)} — ${esc(obs.location||'No location')}</div></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">${badge(obs.severity,SEVERITY_STYLES[obs.severity]||{})}${badge(obs.status,STATUS_STYLES[obs.status]||{})}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${badge(obs.severity,SEVERITY_STYLES[obs.severity]||{})}${badge(obs.status,STATUS_STYLES[obs.status]||{})}${closeTypeBadge(obs)}</div>
       </div>
       <div class="tag-box"><div class="section-label">Observation</div><div style="line-height:1.65">${esc(obs.description||'')}</div></div>
       <div class="tag-box"><div class="section-label">Recommended action</div><div style="line-height:1.65">${esc(obs.recommendation||'')}</div></div>
@@ -2037,7 +2045,7 @@ async function renderDetail(c,obs){
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${['Open','In Progress','Pending Verification','Closed'].map(s=>`<button class="btn ${obs.status===s?'btn-brand':'btn-ghost'}" style="padding:8px 10px" onclick="updateStatus('${obs.id}','${s}')">${s}</button>`).join('')}</div>
-      ${obs.status==='Closed'&&obs.closeout_action?`<div class="tag-box" style="margin-top:12px"><div class="section-label">Close-out action</div><div>${esc(obs.closeout_action)}</div></div>`:''}
+      ${obs.status==='Closed'&&obs.closeout_action?`<div class="tag-box" style="margin-top:12px"><div class="section-label">Close-out action${closeTypeLabel(obs)?' — '+closeTypeLabel(obs):''}</div><div>${esc(obs.closeout_action)}</div></div>`:''}
     </div>
     <div class="card comments">
       <div style="font-size:16px;font-weight:700;margin-bottom:12px">Comments</div>
@@ -2257,7 +2265,7 @@ function exportNCR(obs, photoUrls, sigs={}, logoUrl=''){
     <div class="meta-cell"><div class="meta-label">Category</div><div class="meta-val">${obs.category||'-'}</div></div>
     <div class="meta-cell"><div class="meta-label">Location</div><div class="meta-val">${obs.location||'-'}</div></div>
     <div class="meta-cell"><div class="meta-label">Severity</div><div class="meta-val"><span class="sev-badge">${obs.severity||'-'}</span></div></div>
-    <div class="meta-cell"><div class="meta-label">Status</div><div class="meta-val">${obs.status||'Open'}</div></div>
+    <div class="meta-cell"><div class="meta-label">Status</div><div class="meta-val">${obs.status||'Open'}${closeTypeLabel(obs)?`<br><span style="font-size:11px;font-weight:600">${closeTypeLabel(obs).replace('Closed: ','')}</span>`:''}</div></div>
   </div>
 
   <!-- META ROW 2 -->
@@ -3358,8 +3366,7 @@ async function updateStatus(id,status){
       patch.closeout_action=action.trim();
       patch.closed_out_at=new Date().toISOString();
       patch.closed_out_by=currentUser.id;
-      const {error}=await db.from('observations').update(patch).eq('id',id);
-      if(error) throw error;
+      closeoutPatch=patch;
       showCloseoutPhotoModal(id);
       return;
     }
@@ -5041,8 +5048,8 @@ async function generateReport(){
   const cols=[
     {h:'Obs No',w:12},{h:'Date',w:20},{h:'Time',w:14},{h:'Location',w:22},
     {h:'Observer',w:24},{h:'Category',w:24},{h:'Risk\nLevel',w:14},{h:'Hazard\nCodes',w:18},
-    {h:'Description / Hazards',w:48},{h:'Recommended Action',w:40},
-    {h:'Responsible\nPerson',w:22},{h:'Status',w:16},{h:'NCR Ref',w:14}
+    {h:'Description / Hazards',w:38},{h:'Recommended Action',w:40},
+    {h:'Responsible\nPerson',w:22},{h:'Status',w:26},{h:'NCR Ref',w:14}
   ];
 
   // Column headers
@@ -5095,7 +5102,7 @@ async function generateReport(){
       obs.description||'-',
       obs.recommendation||'-',
       obs.responsible_person||'-',
-      obs.status||'-',
+      (closeTypeLabel(obs)||obs.status||'-'),
       obs.ncr_ref||'-'
     ];
     let cx=margin;
@@ -5127,17 +5134,34 @@ window.addEventListener('appinstalled',()=>{deferredPrompt=null;document.getElem
 async function installApp(){ if(!deferredPrompt)return; deferredPrompt.prompt(); const{outcome}=await deferredPrompt.userChoice; deferredPrompt=null; }
 
 // ── CLOSEOUT PHOTO ────────────────────────────────────
-function showCloseoutPhotoModal(obsId){ closeoutObsId=obsId; closeoutPhotos=[]; renderCloseoutPhotoPreview(); hideBox('closeout-err'); document.getElementById('closeout-modal').style.display='flex'; }
-function closeCloseoutModal(){ document.getElementById('closeout-modal').style.display='none'; closeoutObsId=null; closeoutPhotos=[]; }
+function showCloseoutPhotoModal(obsId){ closeoutObsId=obsId; closeoutPhotos=[]; document.querySelectorAll('input[name=closeout-type]').forEach(r=>r.checked=false); renderCloseoutPhotoPreview(); hideBox('closeout-err'); document.getElementById('closeout-modal').style.display='flex'; }
+function closeCloseoutModal(){ document.getElementById('closeout-modal').style.display='none'; closeoutObsId=null; closeoutPhotos=[]; closeoutPatch=null; }
+async function commitCloseout(){
+  const sel=document.querySelector('input[name=closeout-type]:checked');
+  if(!sel){ showError('closeout-err','Choose how this observation was closed: action implemented, or work completed.'); return false; }
+  hideBox('closeout-err');
+  if(!closeoutPatch) return true; // already saved
+  const patch={...closeoutPatch,closeout_type:sel.value};
+  let {error}=await db.from('observations').update(patch).eq('id',closeoutObsId);
+  if(error&&/closeout_type/i.test(error.message||'')){
+    delete patch.closeout_type;
+    const r=await db.from('observations').update(patch).eq('id',closeoutObsId); error=r.error;
+    if(!error) alert('Closed, but the close-out type was NOT saved: the closeout_type column is missing in the database. Run the SQL setup, then close again.');
+  }
+  if(error) throw error;
+  closeoutPatch=null; return true;
+}
 function closeCloseoutModalBg(e){ if(e.target.id==='closeout-modal') closeCloseoutModal(); }
 function previewCloseoutPhotos(input){ Array.from(input.files||[]).forEach(f=>closeoutPhotos.push(f)); renderCloseoutPhotoPreview(); input.value=''; }
 function renderCloseoutPhotoPreview(){ const g=document.getElementById('closeout-photo-preview'); if(!g)return; g.innerHTML=''; closeoutPhotos.forEach((f,i)=>{ const url=URL.createObjectURL(f); g.innerHTML+=`<img class="photo-thumb" src="${url}" onclick="removeCloseoutPhoto(${i})" title="Tap to remove" />`; }); }
 function removeCloseoutPhoto(i){ closeoutPhotos.splice(i,1); renderCloseoutPhotoPreview(); }
 
 async function saveCloseoutPhoto(){
+  if(!document.querySelector('input[name=closeout-type]:checked')) return showError('closeout-err','Choose how this observation was closed: action implemented, or work completed.');
   if(!closeoutPhotos.length) return skipCloseoutPhoto();
   const btn=document.getElementById('save-closeout-btn');btn.disabled=true;btn.textContent='Saving...';
   try{
+    if(!await commitCloseout()) return;
     for(const file of closeoutPhotos){const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${currentProject.id}/${closeoutObsId}/closeout_${Date.now()}_${safe}`;const up=await db.storage.from(STORAGE_BUCKET).upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});if(up.error)throw up.error;await db.from('observation_photos').insert({project_id:currentProject.id,observation_id:closeoutObsId,file_path:path,file_name:`CLOSEOUT_${file.name}`,created_by:currentUser.id});}
     await notify('Observation closed out with photo evidence',`${currentProject.full_name||currentUser.email} closed out an observation with photo evidence.`,closeoutObsId);
     closeCloseoutModal();await refreshAll();selectedObservation=observations.find(o=>o.id===closeoutObsId)||null;renderContent();
@@ -5147,6 +5171,7 @@ async function saveCloseoutPhoto(){
 
 async function skipCloseoutPhoto(){
   const obsId=closeoutObsId;
+  try{ if(!await commitCloseout()) return; }catch(err){ showError('closeout-err',err.message||'Could not close observation.'); return; }
   await notify('Observation closed out',`${currentProject.full_name||currentUser.email} closed out an observation.`,obsId);
   closeCloseoutModal();await refreshAll();selectedObservation=observations.find(o=>o.id===obsId)||null;renderContent();
 }
