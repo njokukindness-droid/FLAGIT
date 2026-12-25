@@ -2157,7 +2157,7 @@ body{font-family:Arial,sans-serif;background:#fff;color:#111;padding:20mm 18mm}
     <div style="font-size:11px;font-weight:600;color:#111;margin-top:3px">${esc2(prepBy)}</div>
   </div>
   <div style="font-size:9px;color:#aaa;text-align:right">
-    FLAGIT HSE Platform<br/>Powered by TASETI
+    FLAGIT HSE Platform
   </div>
 </div>
 
@@ -2179,7 +2179,7 @@ async function exportNCRById(obsId){
   const photos = obs.observation_photos || [];
   const [photoUrls, sigsRes, projRes] = await Promise.all([
     Promise.all(photos.map(p=>getSignedUrl(p.file_path))),
-    db.from('project_settings').select('key,value').eq('project_id', currentProject.id).in('key',['sig_prepared_by','sig_submitted_to']),
+    db.from('project_settings').select('key,value').eq('project_id', currentProject.id).in('key',RPT_KEYS),
     db.from('projects').select('logo_url').eq('id', currentProject.id).single()
   ]);
 
@@ -2305,7 +2305,7 @@ function exportNCR(obs, photoUrls, sigs={}, logoUrl=''){
   <div class="sign-row">
     <div class="sign-cell">
       <div class="meta-label">Issued By (HSE)</div>
-      <div style="margin-top:4px;font-size:11px">${obs.reporter_name||'Kindness Njoku'}</div>
+      <div style="margin-top:4px;font-size:11px">${obs.reporter_name||sigs.rpt_prep_name||''}</div>
       ${sigPreparedBy?`<div style="margin:6px 0"><img src="${sigPreparedBy}" style="max-height:50px;max-width:160px;object-fit:contain" alt="Signature" /></div>`:'<div style="height:50px"></div>'}
       <div class="sign-line">Signature &nbsp;&nbsp;&nbsp; Date: ${issuedDate}</div>
     </div>
@@ -2317,7 +2317,7 @@ function exportNCR(obs, photoUrls, sigs={}, logoUrl=''){
     </div>
     <div class="sign-cell">
       <div class="meta-label">HSE Manager / Verified By</div>
-      <div style="margin-top:4px;font-size:11px">Abass Afolabi</div>
+      <div style="margin-top:4px;font-size:11px">${sigs.rpt_sub_name||''}</div>
       ${sigSubmittedTo?`<div style="margin:6px 0"><img src="${sigSubmittedTo}" style="max-height:50px;max-width:160px;object-fit:contain" alt="Signature" /></div>`:'<div style="height:50px"></div>'}
       <div class="sign-line">Signature &nbsp;&nbsp;&nbsp; Date: _______________</div>
     </div>
@@ -3242,14 +3242,14 @@ async function downloadIncidentReport(id){
     <div class="sig-cell">
       <div class="sig-label">Created by</div>
       <div class="sig-name">${esc(preparedBy)}</div>
-      <div class="sig-title">HSE Engineer</div>
+      <div class="sig-title">${esc(sigs.rpt_prep_title||'HSE Engineer')}</div>
       ${sigs['sig_prepared_by']?`<img src="${sigs['sig_prepared_by']}" style="max-height:38px;max-width:130px;display:block">`:`<div class="sig-line"></div>`}
       <div style="font-size:9px;color:#888">Date: ${esc(createdDate)}</div>
     </div>
     <div class="sig-cell">
       <div class="sig-label">Approved by</div>
-      <div class="sig-name">Abass Afolabi</div>
-      <div class="sig-title">HSE Manager</div>
+      <div class="sig-name">${esc(sigs.rpt_sub_name||'')}</div>
+      <div class="sig-title">${esc(sigs.rpt_sub_title||'')}</div>
       ${sigs['sig_submitted_to']?`<img src="${sigs['sig_submitted_to']}" style="max-height:38px;max-width:130px;display:block">`:`<div class="sig-line"></div>`}
       <div style="font-size:9px;color:#888">Date: ${esc(createdDate)}</div>
     </div>
@@ -3782,7 +3782,7 @@ async function generateDailyReport(dateStr){
   const displayDate=new Date(dateStr+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
   const _rawName=(currentProject.full_name||currentUser.user_metadata?.full_name||'');
-  const preparedBy=_rawName.includes('@')||_rawName.includes('.')?'Kindness Njoku':_rawName.trim()||'Kindness Njoku';
+  const preparedBy=(sigs.rpt_prep_name||'').trim()||(_rawName.includes('@')||_rawName.includes('.')?'':_rawName.trim());
   const projName=currentProject.name||'';
   const projLocation=currentProject.location||dayObs[0]?.location||'Site';
 
@@ -3839,8 +3839,8 @@ async function generateDailyReport(dateStr){
     });
     y+=5;
     const roleRows=[
-      {role:'Submitted to',name:'Abass Afolabi',title:'HSE Manager',company:orgName,sigKey:'sig_submitted_to'},
-      {role:'Prepared by',name:preparedBy,title:'HSE Officer',company:orgName,sigKey:'sig_prepared_by'}
+      {role:'Submitted to',name:(sigs.rpt_sub_name||''),title:(sigs.rpt_sub_title||''),company:orgName,sigKey:'sig_submitted_to'},
+      {role:'Prepared by',name:preparedBy,title:(sigs.rpt_prep_title||'HSE Engineer'),company:orgName,sigKey:'sig_prepared_by'}
     ];
     const sigRowH=10;
     roleRows.forEach(row=>{
@@ -3998,7 +3998,7 @@ async function generateDailyReport(dateStr){
     doc.setPage(i);
     doc.setFillColor(220,230,242); doc.rect(0,H-8,W,8,'F');
     doc.setTextColor(50,50,80); doc.setFontSize(6); doc.setFont('helvetica','normal');
-    doc.text('TASETI/FRM/HSE/019  Rev:-00',margin,H-3.5);
+    if(sigs.rpt_form_no) doc.text(String(sigs.rpt_form_no),margin,H-3.5);
     doc.text(`Page ${i} of ${pages}`,W/2,H-3.5,{align:'center'});
     doc.text(`FLAGIT HSE Observation Platform | ${displayDate}`,W-margin,H-3.5,{align:'right'});
   }
@@ -4011,6 +4011,7 @@ function addTableFooter(doc,W,H,margin){
 }
 
 // ── REPORT SETTINGS ───────────────────────────────────────────
+const RPT_KEYS=['sig_prepared_by','sig_submitted_to','rpt_prep_name','rpt_prep_title','rpt_sub_name','rpt_sub_title','rpt_form_no'];
 let _sigPadActive=null; // tracks which canvas is being drawn on
 
 async function renderReportSettings(c){
@@ -4021,7 +4022,7 @@ async function renderReportSettings(c){
   const {data:rows}=await db.from('project_settings')
     .select('key,value')
     .eq('project_id',currentProject.id)
-    .in('key',['sig_prepared_by','sig_submitted_to']);
+    .in('key',RPT_KEYS);
   const existing={};
   (rows||[]).forEach(r=>{ existing[r.key]=r.value; });
 
@@ -4046,11 +4047,28 @@ async function renderReportSettings(c){
     </div>`;
 
   document.getElementById('rs-loading').outerHTML=
-    sigHtml('sig_prepared_by','Prepared by signature','Kindness Njoku','HSE Engineer')+
-    sigHtml('sig_submitted_to','Submitted to signature','Abass Afolabi','HSE Manager');
+    rptNamesCard(existing)+
+    sigHtml('sig_prepared_by','Prepared by signature',existing.rpt_prep_name||'(set name above)',existing.rpt_prep_title||'HSE Engineer')+
+    sigHtml('sig_submitted_to','Submitted to signature',existing.rpt_sub_name||'(set name above)',existing.rpt_sub_title||'')+'';
 
   // Wire up signature pads
   ['sig_prepared_by','sig_submitted_to'].forEach(key=>initSigPad(key));
+}
+
+function rptNamesCard(ex){
+  const f=(id,label,val,ph)=>`<div class="field-label">${label}</div><input type="text" id="${id}" value="${esc(val||'')}" placeholder="${ph}" style="margin-bottom:10px" />`;
+  return `<div class="card" style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:4px">Names on reports</div><div style="font-size:13px;color:var(--text2);margin-bottom:12px">These appear in the Prepared by / Submitted to boxes and footer of every report for this project.</div>
+    ${f('rpt-prep-name','Prepared by - name',ex.rpt_prep_name,'e.g. Jane Doe')}${f('rpt-prep-title','Prepared by - job title',ex.rpt_prep_title,'e.g. HSE Engineer')}
+    ${f('rpt-sub-name','Submitted to - name',ex.rpt_sub_name,'e.g. John Smith')}${f('rpt-sub-title','Submitted to - job title',ex.rpt_sub_title,'e.g. HSE Manager')}
+    ${f('rpt-form-no','Form / document number (footer, optional)',ex.rpt_form_no,'e.g. ABC/FRM/HSE/019 Rev:-00')}
+    <button class="btn btn-brand" style="padding:10px 16px" onclick="saveRptNames()">Save names</button><div id="rpt-names-msg" style="margin-top:8px;font-size:13px"></div></div>`;
+}
+async function saveRptNames(){
+  const g=id=>document.getElementById(id).value.trim();
+  const rows=[['rpt_prep_name',g('rpt-prep-name')],['rpt_prep_title',g('rpt-prep-title')],['rpt_sub_name',g('rpt-sub-name')],['rpt_sub_title',g('rpt-sub-title')],['rpt_form_no',g('rpt-form-no')]].map(([key,value])=>({project_id:currentProject.id,key,value}));
+  const m=document.getElementById('rpt-names-msg'); m.innerHTML='<span style="color:var(--text2)">Saving...</span>';
+  const {error}=await db.from('project_settings').upsert(rows,{onConflict:'project_id,key'});
+  m.innerHTML=error?`<span style="color:var(--red)">Error: ${esc(error.message)}</span>`:'<span style="color:var(--green)">✓ Saved. New reports will use these names.</span>';
 }
 
 function initSigPad(key){
@@ -4117,7 +4135,7 @@ async function _loadSigs(){
   const {data}=await db.from('project_settings')
     .select('key,value')
     .eq('project_id',currentProject.id)
-    .in('key',['sig_prepared_by','sig_submitted_to']);
+    .in('key',RPT_KEYS);
   const out={};
   (data||[]).forEach(r=>{ out[r.key]=r.value; });
   return out;
@@ -4281,7 +4299,7 @@ async function _generatePrintReport(dateStr){
   const displayDate=new Date(dateStr+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
   const _rawName=(currentProject.full_name||currentUser.user_metadata?.full_name||'');
-  const preparedBy=_rawName.includes('@')||_rawName.includes('.')?'Kindness Njoku':_rawName.trim()||'Kindness Njoku';
+  const preparedBy=(sigs.rpt_prep_name||'').trim()||(_rawName.includes('@')||_rawName.includes('.')?'':_rawName.trim());
   const projName=currentProject.name||'';
   const projLocation=currentProject.location||dayObs[0]?.location||'Site';
 
@@ -4362,8 +4380,8 @@ async function _generatePrintReport(dateStr){
 
   <table class="sig-table">
     <tr>
-      ${sigCell('Submitted to','Abass Afolabi','HSE Manager',sigs['sig_submitted_to']||null)}
-      ${sigCell('Prepared by',preparedBy,'HSE Engineer',sigs['sig_prepared_by']||null)}
+      ${sigCell('Submitted to',sigs.rpt_sub_name||'',sigs.rpt_sub_title||'',sigs['sig_submitted_to']||null)}
+      ${sigCell('Prepared by',preparedBy,sigs.rpt_prep_title||'HSE Engineer',sigs['sig_prepared_by']||null)}
       <td style="border:none"></td>
     </tr>
   </table>
@@ -4386,7 +4404,7 @@ async function _generatePrintReport(dateStr){
   </table>
 
   <div class="footer">
-    <span>TASETI/FRM/HSE/019 &nbsp; Rev:-00</span>
+    <span>${esc(sigs.rpt_form_no||'')}</span>
     <span>FLAGIT HSE Observation Platform &nbsp;|&nbsp; ${esc(displayDate)}</span>
   </div>
 
@@ -4576,7 +4594,7 @@ async function generateDailyReportDocx(dateStr){
   const displayDate=new Date(dateStr+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
   const _rawName=(currentProject.full_name||currentUser.user_metadata?.full_name||'');
-  const preparedBy=_rawName.includes('@')||_rawName.includes('.')?'Kindness Njoku':_rawName.trim()||'Kindness Njoku';
+  const preparedBy=(sigs.rpt_prep_name||'').trim()||(_rawName.includes('@')||_rawName.includes('.')?'':_rawName.trim());
   const projName=currentProject.name||'';
   const projLocation=currentProject.location||dayObs[0]?.location||'Site';
 
@@ -4614,12 +4632,12 @@ async function generateDailyReportDocx(dateStr){
     rows:[
       new TableRow({children:['Role','Job Title','Name','Company','Signature','Date'].map((h,i)=>hdrCell(h,roleCw[i]))}),
       new TableRow({children:[
-        dataCell('Submitted to',roleCw[0]),dataCell('HSE Manager',roleCw[1]),
-        dataCell('Abass Afolabi',roleCw[2]),dataCell(orgName,roleCw[3]),
+        dataCell('Submitted to',roleCw[0]),dataCell(sigs.rpt_sub_title||'',roleCw[1]),
+        dataCell(sigs.rpt_sub_name||'',roleCw[2]),dataCell(orgName,roleCw[3]),
         sigImgCell(sigs['sig_submitted_to'],roleCw[4]),dataCell(displayDate,roleCw[5])
       ]}),
       new TableRow({children:[
-        dataCell('Prepared by',roleCw[0]),dataCell('HSE Officer',roleCw[1]),
+        dataCell('Prepared by',roleCw[0]),dataCell(sigs.rpt_prep_title||'HSE Engineer',roleCw[1]),
         dataCell(preparedBy,roleCw[2]),dataCell(orgName,roleCw[3]),
         sigImgCell(sigs['sig_prepared_by'],roleCw[4]),dataCell(displayDate,roleCw[5])
       ]})
@@ -4698,7 +4716,7 @@ async function generateDailyReportDocx(dateStr){
   const docFooter=new Footer({
     children:[new Paragraph({
       children:[
-        new TextRun({text:'TASETI/FRM/HSE/019  Rev:-00',size:14,font:'Arial'}),
+        new TextRun({text:String(sigs.rpt_form_no||''),size:14,font:'Arial'}),
         new TextRun({text:'\t',size:14}),
         new TextRun({text:'Page ',size:14,font:'Arial'}),
         ...(window.docx.PageNumber?
@@ -4836,7 +4854,7 @@ async function generateDailyReportDocxNoPhotos(dateStr){
   const displayDate=new Date(dateStr+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
   const orgName=(currentProject.org_name||currentProject.name||'').toUpperCase();
   const _rawName=(currentProject.full_name||currentUser.user_metadata?.full_name||'');
-  const preparedBy=_rawName.includes('@')||_rawName.includes('.')?'Kindness Njoku':_rawName.trim()||'Kindness Njoku';
+  const preparedBy=(sigs.rpt_prep_name||'').trim()||(_rawName.includes('@')||_rawName.includes('.')?'':_rawName.trim());
   const projName=currentProject.name||'';
   const projLocation=currentProject.location||dayObs[0]?.location||'Site';
 
@@ -4869,12 +4887,12 @@ async function generateDailyReportDocxNoPhotos(dateStr){
     rows:[
       new TableRow({children:['Role','Job Title','Name','Company','Signature','Date'].map((h,i)=>hdrCell(h,roleCw[i]))}),
       new TableRow({children:[
-        dataCell('Submitted to',roleCw[0]),dataCell('HSE Manager',roleCw[1]),
-        dataCell('Abass Afolabi',roleCw[2]),dataCell(orgName,roleCw[3]),
+        dataCell('Submitted to',roleCw[0]),dataCell(sigs.rpt_sub_title||'',roleCw[1]),
+        dataCell(sigs.rpt_sub_name||'',roleCw[2]),dataCell(orgName,roleCw[3]),
         sigImgCell(sigs['sig_submitted_to'],roleCw[4]),dataCell(displayDate,roleCw[5])
       ]}),
       new TableRow({children:[
-        dataCell('Prepared by',roleCw[0]),dataCell('HSE Officer',roleCw[1]),
+        dataCell('Prepared by',roleCw[0]),dataCell(sigs.rpt_prep_title||'HSE Engineer',roleCw[1]),
         dataCell(preparedBy,roleCw[2]),dataCell(orgName,roleCw[3]),
         sigImgCell(sigs['sig_prepared_by'],roleCw[4]),dataCell(displayDate,roleCw[5])
       ]})
@@ -4946,7 +4964,7 @@ async function generateDailyReportDocxNoPhotos(dateStr){
   const docFooter=new Footer({
     children:[new Paragraph({
       children:[
-        new TextRun({text:'TASETI/FRM/HSE/019  Rev:-00',size:14,font:'Arial'}),
+        new TextRun({text:String(sigs.rpt_form_no||''),size:14,font:'Arial'}),
         new TextRun({text:'\t',size:14}),
         new TextRun({text:'Page ',size:14,font:'Arial'}),
         ...(window.docx.PageNumber?
@@ -5967,15 +5985,32 @@ function tsCollect(){
   if(g('ts-date')) _ts.date=g('ts-date').value;
   if(g('ts-trainer')) _ts.trainer=g('ts-trainer').value.trim();
   if(g('ts-lang')) _ts.lang=g('ts-lang').value;
+  if(g('ts-sigmode')) _ts.mode=g('ts-sigmode').value;
   if(g('ts-list')) _ts.ids=[...document.querySelectorAll('.ts-chk:checked')].map(x=>x.value);
 }
 
 async function tsStart(){
-  _ts={topic:'',date:new Date().toISOString().split('T')[0],trainer:tsTrainerDefault(),lang:'en',ids:[],sig:null,step:'setup'};
+  _ts={topic:'',date:new Date().toISOString().split('T')[0],trainer:tsTrainerDefault(),lang:'en',ids:[],sig:null,prepName:'',mode:'now',trainerSig:null,step:'setup'};
   tsSetup();
-  try{ const r=await db.from('project_settings').select('key,value').eq('project_id',currentProject.id).eq('key','sig_prepared_by'); _ts.sig=(r.data&&r.data[0]&&r.data[0].value)||''; }catch(e){ _ts.sig=''; }
-  const n=document.getElementById('ts-sig-note'); if(n) n.innerHTML=_ts.sig?'✅ Your saved signature will appear on every declaration.':'⚠️ No trainer signature saved in project settings yet. Declarations will have a blank trainer signature box.';
+  try{ const r=await db.from('project_settings').select('key,value').eq('project_id',currentProject.id).in('key',['sig_prepared_by','rpt_prep_name']); const m={}; (r.data||[]).forEach(x=>{m[x.key]=x.value;}); _ts.sig=m.sig_prepared_by||''; _ts.prepName=m.rpt_prep_name||''; }catch(e){ _ts.sig=''; _ts.prepName=''; }
+  tsAutoMode(); const w=document.getElementById('ts-mode-wrap'); if(w) w.innerHTML=tsModeHtml();
 }
+function tsFirstName(x){ return String(x||'').split(',')[0].trim().toLowerCase(); }
+function tsOwnerName(){ return tsFirstName(_ts.prepName||tsTrainerDefault()); }
+function tsMatches(){ const o=tsOwnerName(), t=tsFirstName(_ts.trainer); return !!(o&&t&&(t===o||t.startsWith(o)||o.startsWith(t))); }
+function tsAutoMode(){ _ts.mode=(_ts.sig&&tsMatches())?'saved':'now'; }
+function tsModeHtml(){
+  const can=!!(_ts.sig&&tsMatches());
+  if(_ts.mode==='saved'&&!can) _ts.mode='now';
+  return `<div class="field-label">Trainer signature</div>
+    <select id="ts-sigmode" onchange="_ts.mode=this.value;_ts.trainerSig=null" style="margin-bottom:6px">
+      <option value="saved" ${_ts.mode==='saved'?'selected':''} ${can?'':'disabled'}>Use the saved project signature${can?'':' (only when the trainer is the signature owner)'}</option>
+      <option value="now" ${_ts.mode==='now'?'selected':''}>Trainer signs now on this phone</option>
+      <option value="none" ${_ts.mode==='none'?'selected':''}>Leave blank (trainer signs the printout)</option>
+    </select>
+    <div class="small" style="margin-bottom:10px;color:var(--text2)">${_ts.sig===null?'Checking saved signature...':(_ts.mode==='saved'?'The saved signature will appear on every declaration.':(_ts.mode==='now'?'The trainer will be asked to sign once before the attendees sign.':'The trainer signature box will be empty.'))}</div>`;
+}
+function tsTrainerChanged(v){ _ts.trainer=v.trim(); _ts.trainerSig=null; tsAutoMode(); const w=document.getElementById('ts-mode-wrap'); if(w) w.innerHTML=tsModeHtml(); }
 
 function tsSetup(){
   const allTopics=[...new Set([...trainingRecords.map(r=>r.topic),...TS_TOPICS])].filter(Boolean).sort();
@@ -5995,8 +6030,8 @@ function tsSetup(){
     <datalist id="ts-topic-list">${allTopics.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
     <div style="display:flex;gap:10px"><div style="flex:1"><div class="field-label">Date</div><input type="date" id="ts-date" value="${_ts.date}" style="margin-bottom:10px" /></div></div>
     <div class="field-label">Trainer (name, title)</div>
-    <input type="text" id="ts-trainer" placeholder="e.g. Kindness Njoku, HSE Engineer" value="${esc(_ts.trainer)}" style="margin-bottom:6px" />
-    <div id="ts-sig-note" class="small" style="margin-bottom:10px;color:var(--text2)">${_ts.sig===null?'Checking trainer signature...':(_ts.sig?'✅ Your saved signature will appear on every declaration.':'⚠️ No trainer signature saved in project settings yet. Declarations will have a blank trainer signature box.')}</div>
+    <input type="text" id="ts-trainer" placeholder="e.g. Jane Doe, HSE Engineer" value="${esc(_ts.trainer)}" oninput="tsTrainerChanged(this.value)" style="margin-bottom:10px" />
+    <div id="ts-mode-wrap">${tsModeHtml()}</div>
     <div class="field-label">Declaration shown to workers</div>
     <select id="ts-lang" style="margin-bottom:14px"><option value="en" ${_ts.lang==='en'?'selected':''}>English</option><option value="en,ar" ${_ts.lang==='en,ar'?'selected':''}>English + Arabic</option><option value="en,ur" ${_ts.lang==='en,ur'?'selected':''}>English + Urdu</option><option value="en,ar,ur" ${_ts.lang==='en,ar,ur'?'selected':''}>English + Arabic + Urdu</option></select>
     <div style="font-weight:700;margin:6px 0">Who attended?</div>
@@ -6020,7 +6055,6 @@ async function tsAddPerson(){
   const {data,error}=await db.from('training_workers').insert({project_id:currentProject.id,name,role_designation:role,group_name:group,created_by:currentUser.id}).select('id').single();
   if(error){ err.textContent='Could not add: '+error.message; err.style.display='block'; return; }
   await loadTrainItData(); _ts.ids.push(data.id); tsSetup();
-  const n=document.getElementById('ts-sig-note'); if(n) n.innerHTML=_ts.sig?'✅ Your saved signature will appear on every declaration.':'⚠️ No trainer signature saved in project settings yet.';
 }
 function tsGoSign(){
   tsCollect();
@@ -6029,7 +6063,25 @@ function tsGoSign(){
   if(!_ts.date){ err.textContent='Pick the training date.'; err.style.display='block'; return; }
   if(!_ts.trainer){ err.textContent='Enter the trainer name.'; err.style.display='block'; return; }
   if(!_ts.ids.length){ err.textContent='Tick at least one attendee.'; err.style.display='block'; return; }
+  if(_ts.mode==='now'&&!_ts.trainerSig){ tsTrainerSign(); return; }
   tsList();
+}
+
+function tsTrainerSign(){
+  tsOverlay(`
+    <button class="btn btn-ghost" style="padding:6px 12px;margin-bottom:12px" onclick="tsSetup()">← Back</button>
+    <div class="card" style="margin-bottom:12px"><div style="font-weight:700;font-size:16px;margin-bottom:4px">Trainer signature</div><div style="font-size:14px">${esc(_ts.trainer)}<br><span class="small">${esc(_ts.topic)} | ${esc(tsFmtDate(_ts.date))}</span></div></div>
+    <div class="field-label">Trainer: sign here</div>
+    <canvas id="ts-cv" style="width:100%;height:210px;border:2px dashed #999;border-radius:10px;background:#fff;touch-action:none;display:block;margin-bottom:10px"></canvas>
+    <div id="ts-err" style="display:none;color:var(--red);font-size:13px;margin-bottom:8px"></div>
+    <div style="display:flex;gap:10px"><button class="btn btn-ghost" style="flex:.6;padding:14px" onclick="tsPadInit()">Clear</button><button class="btn btn-brand" style="flex:1;padding:14px;font-size:16px" onclick="tsTrainerSigDone()">Save and continue</button></div>`);
+  setTimeout(tsPadInit,30);
+}
+function tsTrainerSigDone(){
+  const err=document.getElementById('ts-err');
+  if(!_tsPad.dirty){ err.textContent='Please sign in the box first.'; err.style.display='block'; return; }
+  const o=document.createElement('canvas'); o.width=400; o.height=160; const c=o.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,400,160); c.drawImage(_tsPad.cv,0,0,400,160);
+  _ts.trainerSig=o.toDataURL('image/png'); tsList();
 }
 
 function tsList(){
@@ -6079,11 +6131,11 @@ async function tsSubmit(){
   const sig=o.toDataURL('image/png');
   btn.disabled=true; btn.textContent='Saving...'; err.style.display='none';
   const _ex=tsRecFor(_ts.signing);
-  const payload={project_id:currentProject.id,worker_id:_ts.signing,topic:_ex?_ex.topic:_ts.topic,training_type:'internal',training_date:_ts.date,status:'C',created_by:currentUser.id,updated_at:new Date().toISOString(),signature:sig,signed_at:new Date().toISOString(),trainer_name:_ts.trainer};
+  const payload={project_id:currentProject.id,worker_id:_ts.signing,topic:_ex?_ex.topic:_ts.topic,training_type:'internal',training_date:_ts.date,status:'C',created_by:currentUser.id,updated_at:new Date().toISOString(),signature:sig,signed_at:new Date().toISOString(),trainer_name:_ts.trainer,trainer_signature:(_ts.mode==='saved'?_ts.sig:(_ts.mode==='now'?_ts.trainerSig:null))||null};
   const {error}=await db.from('training_records').upsert(payload,{onConflict:'worker_id,topic,training_type'});
   if(error){
     btn.disabled=false; btn.textContent='Submit signature';
-    err.textContent=/signature|signed_at|trainer_name|column/i.test(error.message)?'Database not ready: run the Train It signature SQL in Supabase first. ('+error.message+')':'Not saved: '+error.message;
+    err.textContent=/signature|signed_at|trainer_name|trainer_signature|column/i.test(error.message)?'Database not ready: run the Train It signature SQL in Supabase first. ('+error.message+')':'Not saved: '+error.message;
     err.style.display='block'; return;
   }
   await loadTrainItData(); tsList();
@@ -6123,15 +6175,16 @@ function tsProfile(wid){
 
 // ── PDFs ───────────────────────────────────────────────────
 async function tsAssets(){
-  let logo=null, org=(currentProject.org_name||currentProject.name||''), sig='';
+  let logo=null, org=(currentProject.org_name||currentProject.name||''), sig='', prepName='';
   try{
-    const [p,s]=await Promise.all([db.from('projects').select('logo_url,org_name').eq('id',currentProject.id).single(), db.from('project_settings').select('key,value').eq('project_id',currentProject.id).eq('key','sig_prepared_by')]);
+    const [p,s]=await Promise.all([db.from('projects').select('logo_url,org_name').eq('id',currentProject.id).single(), db.from('project_settings').select('key,value').eq('project_id',currentProject.id).in('key',['sig_prepared_by','rpt_prep_name'])]);
     if(p.data?.org_name) org=p.data.org_name;
     const lu=p.data?.logo_url||currentProject.logo_url||null; if(lu) logo=await fetchImageAsBase64(lu);
-    sig=(s.data&&s.data[0]&&s.data[0].value)||''; if(sig&&!sig.startsWith('data:')) sig=await fetchImageAsBase64(sig)||'';
+    const sm={}; (s.data||[]).forEach(x=>{sm[x.key]=x.value;}); prepName=sm.rpt_prep_name||''; sig=sm.sig_prepared_by||''; if(sig&&!sig.startsWith('data:')) sig=await fetchImageAsBase64(sig)||'';
   }catch(e){ console.warn('tsAssets',e); }
-  return {logo,org,sig};
+  return {logo,org,sig,prepName};
 }
+function tsTrainerSigFor(r,A){ if(r.trainer_signature) return r.trainer_signature; const o=tsFirstName(A.prepName); const t=tsFirstName(r.trainer_name); return (A.sig&&o&&t&&(t===o||t.startsWith(o)))?A.sig:''; }
 function tsImgFmt(d){ return d&&d.startsWith('data:image/png')?'PNG':'JPEG'; }
 async function tsLogoBox(doc,logo,x,y,w,h){
   if(!logo) return;
@@ -6174,7 +6227,7 @@ async function tsDeclPdf(wid,recId){
       doc.setFont('helvetica','normal'); doc.setFontSize(10);
       doc.text(doc.splitTextToSize(r.trainer_name||'',84),14,y+6); doc.text(doc.splitTextToSize(w.name,84),112,y+6);
       const by=y+14; doc.setDrawColor(150,150,150); doc.rect(14,by,84,32,'S'); doc.rect(112,by,84,32,'S');
-      try{ if(A.sig) doc.addImage(A.sig,tsImgFmt(A.sig),18,by+2,60,26); }catch(e){}
+      try{ const tg=tsTrainerSigFor(r,A); if(tg) doc.addImage(tg,tsImgFmt(tg),18,by+2,60,26); }catch(e){}
       try{ doc.addImage(r.signature,'PNG',116,by+2,70,28); }catch(e){}
       doc.setFontSize(9); doc.setTextColor(90,90,90);
       doc.text('Date: '+tsFmtDate(r.training_date),14,by+39);
@@ -6211,7 +6264,7 @@ async function tsAttendancePdf(topic,date){
     }
     if(y+34>285){ doc.addPage(); y=20; }
     y+=10; doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(30,30,30); doc.text('Trainer',14,y); doc.setFont('helvetica','normal'); doc.text(trainer,14,y+5);
-    doc.setDrawColor(150,150,150); doc.rect(14,y+8,70,24,'S'); try{ if(A.sig) doc.addImage(A.sig,tsImgFmt(A.sig),17,y+9,60,22); }catch(e){}
+    doc.setDrawColor(150,150,150); doc.rect(14,y+8,70,24,'S'); try{ const tg=tsTrainerSigFor(recs[0],A); if(tg) doc.addImage(tg,tsImgFmt(tg),17,y+9,60,22); }catch(e){}
     doc.setFontSize(8); doc.setTextColor(140,140,140); doc.text('Generated by FLAGIT TrainIT  |  '+new Date().toLocaleDateString('en-GB'),14,290);
     doc.save(`Training_Attendance_${tsSafe(topic)}_${String(date).slice(0,10)}.pdf`);
   }catch(e){ console.error(e); alert('Could not build the attendance sheet: '+e.message); }
