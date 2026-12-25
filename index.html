@@ -979,9 +979,9 @@ async function ensureMembership(project,fullName,roleTitle,allowCreate){
 async function hydrateUserAndProjects(){
   const {data:{user}}=await db.auth.getUser();
   currentUser=user;
-  const res=await db.from('project_members').select('project_id,full_name,role_title,is_admin,projects(id,name,slug)').eq('user_id',currentUser.id);
+  const res=await db.from('project_members').select('project_id,full_name,role_title,is_admin,projects(id,name,slug,org_name)').eq('user_id',currentUser.id);
   if(res.error) throw res.error;
-  myProjects=(res.data||[]).map(r=>({id:r.projects.id,name:r.projects.name,slug:r.projects.slug,role_title:r.role_title,full_name:r.full_name,is_admin:r.is_admin}));
+  myProjects=(res.data||[]).map(r=>({id:r.projects.id,name:r.projects.name,slug:r.projects.slug,org_name:r.projects.org_name||'',role_title:r.role_title,full_name:r.full_name,is_admin:r.is_admin}));
   // Cache project list for offline use
   try{ localStorage.setItem(`flagit:projects:${currentUser.id}`, JSON.stringify(myProjects)); }catch(e){}
 }
