@@ -446,7 +446,7 @@ button{cursor:pointer}
         <div style="grid-column:1/-1"><label class="field-label">Created by (name shown on the report)</label><input type="text" id="inc-reported-by" placeholder="Your name as it should appear on the report" style="margin-bottom:12px" /></div>
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
-        <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-adosh-reportable" /> ADOSH Reportable</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-adosh-reportable" /> <span id="inc-reg-label">Regulator Reportable</span></label>
         <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-client-notified" /> Client Notified</label>
         <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="inc-pmt-involved" /> PMT Involved</label>
       </div>
@@ -941,6 +941,7 @@ async function postVerifyBootstrap(){
 // ── ENTER PROJECT ────────────────────────────────────
 async function enterProject(){
   localStorage.setItem(`flagit:lastProject:${currentUser.id}`,currentProject.id);
+  await loadProjReg();
   renderTopBar();
   showApp();
   await refreshAll();
@@ -1304,7 +1305,7 @@ function renderFeed(c){
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
           <span style="background:#c0392b;color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:4px">🚨 INCIDENT</span>
           <span style="background:${sevColor}22;color:${sevColor};font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid ${sevColor}44">${esc(item.severity||'—')}</span>
-          ${item.adosh_reportable?`<span style="background:#f39c1222;color:#f39c12;font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid #f39c1244">ADOSH REPORTABLE</span>`:''}
+          ${item.adosh_reportable?`<span style="background:#f39c1222;color:#f39c12;font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid #f39c1244">${regLabel().toUpperCase()} REPORTABLE</span>`:''}
           <div class="small" style="margin-left:auto">${formatDate(item.incident_date||item.created_at)}</div>
         </div>
         <div style="font-size:15px;font-weight:700;margin-bottom:4px">${esc(item.incident_type||'Incident')} — ${esc(item.location||'No location')}</div>
@@ -1470,7 +1471,7 @@ function renderDashboard(c){
     {label:'Warnings',val:warningLetters.length,color:'#d97706',sub:`${groupWarnings().filter(g=>g.items.length>=3).length} at 3+ · ${groupWarnings().filter(g=>g.items.length===2).length} on final caution`,icon:'✉'},
     {label:'Closed',val:closed,color:'var(--green)',sub:`${total?Math.round(closed/total*100):0}% closure rate ${trendDir}`,icon:'✓'},
     {label:'Photos',val:photos,color:'var(--blue)',sub:`${total?Math.round(photos/total*10)/10:0} avg / observation`,icon:'◉'},
-    {label:'Incidents',val:totalInc,color:'#c0392b',sub:`${adoshCount} ADOSH reportable · ${daysLostTotal} days lost`,icon:'🚨'},
+    {label:'Incidents',val:totalInc,color:'#c0392b',sub:`${adoshCount} ${regLabel()} reportable · ${daysLostTotal} days lost`,icon:'🚨'},
   ];
 
   c.innerHTML=`
@@ -1621,7 +1622,7 @@ function renderDashboard(c){
             {label:'Major Injuries',val:incMajor,color:'#c0392b',bg:'#fce8e6'},
             {label:'Minor Injuries',val:incMinor,color:'#e67e22',bg:'#fef3e2'},
             {label:'Days Lost',val:daysLostTotal,color:'#2c3e50',bg:'#eaf0fb'},
-            {label:'ADOSH Reportable',val:adoshCount,color:'#8e0000',bg:'#fce8e6'},
+            {label:`${regLabel()} Reportable`,val:adoshCount,color:'#8e0000',bg:'#fce8e6'},
           ].map(r=>`<div style="background:${r.bg};border-radius:7px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between">
             <div style="font-size:10px;color:${r.color};font-weight:600">${r.label}</div>
             <div style="font-size:18px;font-weight:800;color:${r.color}">${r.val}</div>
@@ -1720,13 +1721,11 @@ async function loadDashWeather(){
           })
           .catch(()=>fetchWeather(lat,lon,'Your location'));
       },
-      ()=>{ // Denied — fall back to Abu Dhabi (ICAD area)
-        fetchWeather(24.4539,54.3773,'Abu Dhabi');
-      },
+      ()=>{ if(wxDesc) wxDesc.textContent='Allow location for weather'; },
       {timeout:8000}
     );
   } else {
-    fetchWeather(24.4539,54.3773,'Abu Dhabi');
+    if(wxDesc) wxDesc.textContent='Weather unavailable';
   }
 }
 
@@ -3012,7 +3011,7 @@ async function renderIncidentDetail(c,inc){
       <div style="font-size:18px;font-weight:700;margin-bottom:6px">${esc(inc.incident_type||'Incident')} — ${esc(inc.location||'')}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
         <span style="background:${sevColor}22;color:${sevColor};font-size:11px;font-weight:700;padding:3px 10px;border-radius:4px;border:1px solid ${sevColor}44">${esc(inc.severity||'—')}</span>
-        ${inc.adosh_reportable?`<span style="background:#f39c1222;color:#f39c12;font-size:11px;font-weight:700;padding:3px 10px;border-radius:4px;border:1px solid #f39c1244">ADOSH REPORTABLE</span>`:''}
+        ${inc.adosh_reportable?`<span style="background:#f39c1222;color:#f39c12;font-size:11px;font-weight:700;padding:3px 10px;border-radius:4px;border:1px solid #f39c1244">${regLabel().toUpperCase()} REPORTABLE</span>`:''}
         ${inc.client_notified?`<span style="background:#27ae6022;color:#27ae60;font-size:11px;padding:3px 10px;border-radius:4px;border:1px solid #27ae6044">Client Notified</span>`:''}
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:12px;margin-bottom:4px">
@@ -3169,7 +3168,7 @@ async function downloadIncidentReport(id){
       <div style="font-size:13px;font-weight:700;color:#1a1a2e">${refNo}</div>
     </div>
     <div style="text-align:right">
-      ${inc.adosh_reportable?`<span class="flag" style="background:#f39c1222;color:#f39c12;border:1px solid #f39c12">ADOSH REPORTABLE</span>`:''}
+      ${inc.adosh_reportable?`<span class="flag" style="background:#f39c1222;color:#f39c12;border:1px solid #f39c12">${regLabel().toUpperCase()} REPORTABLE</span>`:''}
       <span class="flag" style="background:${sevColor}22;color:${sevColor};border:1px solid ${sevColor}">${esc(inc.severity||'—')}</span>
     </div>
   </div>
@@ -3544,12 +3543,12 @@ async function askFlagitAI(){
         model: groqModel,
         max_tokens: 300,
         messages: [
-          { role: 'system', content: 'You are a UAE HSE adviser for construction sites. Give concise corrective actions referenced exclusively to the Dubai Municipality Code of Practice (DM CoP) and its Technical Guidelines (TG series). Do not cite ADOSH-SF, ISO standards, or UAE Labour Law unless no DM reference applies.' },
+          { role: 'system', content: regSys() },
           { role: 'user', content:
 `Observation on a construction site:
 Category: ${cat}, Severity: ${sev}, Location: ${loc}
 "${desc}"
-Give 3-5 corrective steps. After each step cite the specific Dubai Municipality Code of Practice or Technical Guideline reference (e.g. DM CoP 2021, DM TG-01, DM TG-07). Format: "1. Action — Ref". No intro, no conclusion. Max 80 words.`
+Give 3-5 corrective steps.${projReg.framework?' After each step cite the specific clause or guideline reference from the framework named above where one applies. Format: "1. Action — Ref".':' Format: "1. Action".'} No intro, no conclusion. Max 80 words.`
           }
         ]
       })
@@ -3628,7 +3627,7 @@ async function askIncidentAI(){
         model: groqModel,
         max_tokens: 400,
         messages: [
-          { role: 'system', content: 'You are a UAE construction HSE officer writing formal incident investigation reports. Rewrite rough incident descriptions into clear, professional, third-person past-tense prose suitable for a formal incident report. Keep all facts exactly as stated. Do not add or invent details. Output only the polished narrative — no headings, no bullet points, no preamble.' },
+          { role: 'system', content: 'You are a construction HSE officer'+(projReg.country?' working in '+projReg.country:'')+' writing formal incident investigation reports. Rewrite rough incident descriptions into clear, professional, third-person past-tense prose suitable for a formal incident report. Keep all facts exactly as stated. Do not add or invent details. Output only the polished narrative — no headings, no bullet points, no preamble.' },
           { role: 'user', content:
 `Incident type: ${type}
 Location: ${loc}${act ? '\nWork activity: '+act : ''}
@@ -4011,7 +4010,16 @@ function addTableFooter(doc,W,H,margin){
 }
 
 // ── REPORT SETTINGS ───────────────────────────────────────────
-const RPT_KEYS=['sig_prepared_by','sig_submitted_to','rpt_prep_name','rpt_prep_title','rpt_sub_name','rpt_sub_title','rpt_form_no','rpt_reg_framework'];
+const RPT_KEYS=['sig_prepared_by','sig_submitted_to','rpt_prep_name','rpt_prep_title','rpt_sub_name','rpt_sub_title','rpt_form_no','rpt_reg_framework','rpt_country','rpt_authority'];
+let projReg={country:'',framework:'',authority:''};
+async function loadProjReg(){
+  projReg={country:'',framework:'',authority:''};
+  try{ const {data}=await db.from('project_settings').select('key,value').eq('project_id',currentProject.id).in('key',['rpt_country','rpt_reg_framework','rpt_authority']); (data||[]).forEach(r=>{ if(r.key==='rpt_country') projReg.country=r.value||''; else if(r.key==='rpt_reg_framework') projReg.framework=r.value||''; else if(r.key==='rpt_authority') projReg.authority=r.value||''; }); }catch(e){}
+  applyRegLabels();
+}
+function regLabel(){ return projReg.authority||'Regulator'; }
+function applyRegLabels(){ const l=document.getElementById('inc-reg-label'); if(l) l.textContent=regLabel()+' Reportable'; }
+function regSys(){ const c=projReg.country, f=projReg.framework; return 'You are a construction HSE adviser'+(c?' for sites in '+c:'')+'. Give concise corrective actions.'+(f?' Reference them to: '+f+'. Do not cite other national legislation unless no reference from that framework applies.':' Do not assume any country or national legislation; where a standard clearly applies you may cite widely recognised ones such as ISO 45001.'); }
 let _sigPadActive=null; // tracks which canvas is being drawn on
 
 async function renderReportSettings(c){
@@ -4061,15 +4069,18 @@ function rptNamesCard(ex){
     ${f('rpt-prep-name','Prepared by - name',ex.rpt_prep_name,'e.g. Jane Doe')}${f('rpt-prep-title','Prepared by - job title',ex.rpt_prep_title,'e.g. HSE Engineer')}
     ${f('rpt-sub-name','Submitted to - name',ex.rpt_sub_name,'e.g. John Smith')}${f('rpt-sub-title','Submitted to - job title',ex.rpt_sub_title,'e.g. HSE Manager')}
     ${f('rpt-form-no','Form / document number (footer, optional)',ex.rpt_form_no,'e.g. ABC/FRM/HSE/019 Rev:-00')}
-    ${f('rpt-reg','Regulatory framework (shown on NCR and warning letters)',ex.rpt_reg_framework,'e.g. Project HSE Plan / local HSE code of practice')}
+    ${f('rpt-country','Country / jurisdiction (used by the AI assistant)',ex.rpt_country,'e.g. United Kingdom, Saudi Arabia, Nigeria')}
+    ${f('rpt-reg','Regulatory framework (shown on NCR and warning letters, and cited by the AI)',ex.rpt_reg_framework,'e.g. OSHA 29 CFR 1926 / Project HSE Plan')}
+    ${f('rpt-auth','Regulator name for reportable incidents',ex.rpt_authority,'e.g. OSHA, HSE, ADOSH')}
     <button class="btn btn-brand" style="padding:10px 16px" onclick="saveRptNames()">Save names</button><div id="rpt-names-msg" style="margin-top:8px;font-size:13px"></div></div>`;
 }
 async function saveRptNames(){
   const g=id=>document.getElementById(id).value.trim();
-  const rows=[['rpt_prep_name',g('rpt-prep-name')],['rpt_prep_title',g('rpt-prep-title')],['rpt_sub_name',g('rpt-sub-name')],['rpt_sub_title',g('rpt-sub-title')],['rpt_form_no',g('rpt-form-no')],['rpt_reg_framework',g('rpt-reg')]].map(([key,value])=>({project_id:currentProject.id,key,value}));
+  const rows=[['rpt_prep_name',g('rpt-prep-name')],['rpt_prep_title',g('rpt-prep-title')],['rpt_sub_name',g('rpt-sub-name')],['rpt_sub_title',g('rpt-sub-title')],['rpt_form_no',g('rpt-form-no')],['rpt_reg_framework',g('rpt-reg')],['rpt_country',g('rpt-country')],['rpt_authority',g('rpt-auth')]].map(([key,value])=>({project_id:currentProject.id,key,value}));
   const m=document.getElementById('rpt-names-msg'); m.innerHTML='<span style="color:var(--text2)">Saving...</span>';
   const {error}=await db.from('project_settings').upsert(rows,{onConflict:'project_id,key'});
-  m.innerHTML=error?`<span style="color:var(--red)">Error: ${esc(error.message)}</span>`:'<span style="color:var(--green)">✓ Saved. New reports will use these names.</span>';
+  if(!error) await loadProjReg();
+  m.innerHTML=error?`<span style="color:var(--red)">Error: ${esc(error.message)}</span>`:'<span style="color:var(--green)">✓ Saved. New reports and AI output will use these settings.</span>';
 }
 
 function initSigPad(key){
@@ -5469,7 +5480,7 @@ function renderTrainItRegister(){
             <option value="60">60 months</option>
           </select>
           <div class="field-label">Certificate reference (optional)</div>
-          <input type="text" id="lt-certref" placeholder="e.g. OSHAD-2024-001" style="margin-bottom:10px" />
+          <input type="text" id="lt-certref" placeholder="e.g. CERT-2024-001" style="margin-bottom:10px" />
         </div>
         <div id="lt-err" style="display:none;color:var(--red);font-size:13px;margin-bottom:8px"></div>
         <div style="display:flex;gap:8px;margin-top:4px">
@@ -5540,7 +5551,7 @@ function deriveSWOTFromFLAGIT(){
 
   // ── THREATS ────────────────────────────────────────────────────────────
   if(criticalObs.length>0||highObs.length>0) T.push(`${criticalObs.length+highObs.length} Critical/High observation${criticalObs.length+highObs.length!==1?'s':''} unmitigated — risk of incident or regulatory action`);
-  T.push('UAE ADOSH/OSHAD enforcement actions and stop-work orders if training compliance gaps are identified during inspection');
+  T.push('Regulatory enforcement action'+(projReg.authority?' by '+projReg.authority:'')+' and stop-work orders if training compliance gaps are identified during inspection');
   T.push('Multi-nationality workforce with language barriers may limit effectiveness of English-only training materials');
   if(topCats.length>0) T.push(`Persistence of ${topCats[0]} hazards without targeted intervention may result in Lost Time Injury (LTI)`);
   T.push('High workforce turnover on construction projects creating continuous gaps in induction and competency records');
@@ -5749,12 +5760,7 @@ function renderTNAForm(){
     <div class="field-label">Upcoming high-risk activities (next 30 days)</div>
     <input type="text" id="tna-upcoming" placeholder="e.g. Confined space entry, hot works, scaffold erection" style="margin-bottom:10px" />
     <div class="field-label">Applicable regulatory framework</div>
-    <select id="tna-regs" style="margin-bottom:10px">
-      <option value="ADOSH-SF CoP (Abu Dhabi)">ADOSH-SF CoP (Abu Dhabi)</option>
-      <option value="Dubai Municipality CoP / TG series">Dubai Municipality CoP / TG series</option>
-      <option value="Both DM and ADOSH (multi-emirate project)">Both DM and ADOSH (multi-emirate project)</option>
-      <option value="Client-specific HSE standards">Client-specific HSE standards</option>
-    </select>
+    <input type="text" id="tna-regs" value="${esc(projReg.framework||'')}" placeholder="e.g. local HSE code of practice, ISO 45001, client standards" style="margin-bottom:10px" />
     <div class="field-label">Client / Main contractor (optional)</div>
     <input type="text" id="tna-client" placeholder="e.g. Client or main contractor" style="margin-bottom:10px" />
     <div class="field-label">TNA prepared by</div>
@@ -6447,7 +6453,7 @@ async function generateTNA(topicCount){
       if(mres.ok){ const md=await mres.json(); const SKIP=/guard|embed|whisper|tts|vision|tool|distil|safeguard/i; const pick=(md.data||[]).find(m=>m.id&&!SKIP.test(m.id)); if(pick) groqModel=pick.id; }
     }catch(_){}
 
-    const sysPrompt=`You are a senior UAE HSE adviser with deep expertise in construction safety training. Generate structured, professional Training Needs Analysis (TNA) reports referenced to UAE HSE regulations. Use clear section headings and actionable recommendations.`;
+    const sysPrompt=`You are a senior HSE adviser${projReg.country?` for ${projReg.country}`:''} with deep expertise in construction safety training. Generate structured, professional Training Needs Analysis (TNA) reports referenced to ${regs||'the organisation\'s applicable HSE requirements'}. Use clear section headings and actionable recommendations.`;
 
     const userPrompt=`Generate a comprehensive Training Needs Analysis (TNA) report for the following construction project.
 
@@ -6514,10 +6520,10 @@ Generate the TNA with these sections:
    • Trigger/justification (link to FLAGIT observation data where relevant)
 4. RECOMMENDED TRAINING CALENDAR (monthly schedule for the review period)
 5. LANGUAGE & LITERACY CONSIDERATIONS (based on nationalities listed)
-6. RECORD-KEEPING REQUIREMENTS (what records to maintain per UAE HSE requirements)
+6. RECORD-KEEPING REQUIREMENTS (what records to maintain per ${regs||'applicable HSE'} requirements)
 7. TNA REVIEW & UPDATE TRIGGERS (conditions that should prompt a TNA update)
 
-Format clearly with numbered section headers in CAPITALS (e.g. 1. EXECUTIVE SUMMARY). Use plain markdown pipe tables for tabular sections, with no backslash escapes. Do not repeat the report title or prepared-by lines. Complete ALL seven sections. Be specific and practical. Reference actual UAE HSE regulatory documents where applicable.`;
+Format clearly with numbered section headers in CAPITALS (e.g. 1. EXECUTIVE SUMMARY). Use plain markdown pipe tables for tabular sections, with no backslash escapes. Do not repeat the report title or prepared-by lines. Complete ALL seven sections. Be specific and practical. Reference actual regulatory documents from ${regs||'the applicable HSE framework'} where applicable.`;
 
     const controller=new AbortController();
     const aiTimeout=setTimeout(()=>controller.abort(),150000);
