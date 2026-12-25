@@ -203,9 +203,9 @@ button{cursor:pointer}
           <label class="field-label">Role / Job title</label>
           <input type="text" id="su-role" placeholder="e.g. HSE Officer" style="margin-bottom:12px" />
           <label class="field-label">Company / Organisation name</label>
-          <input type="text" id="su-company" placeholder="e.g. TASETI Construction" style="margin-bottom:12px" />
+          <input type="text" id="su-company" placeholder="e.g. Acme Construction LLC" style="margin-bottom:12px" />
           <label class="field-label">Project name / reference</label>
-          <input type="text" id="su-project" placeholder="e.g. R1181 or Palm Tower Phase 2" style="margin-bottom:12px" />
+          <input type="text" id="su-project" placeholder="e.g. Project reference or Palm Tower Phase 2" style="margin-bottom:12px" />
           <label class="field-label">Email address</label>
           <input type="email" id="su-email" placeholder="your@email.com" style="margin-bottom:12px" />
           <label class="field-label">Password</label>
@@ -2273,7 +2273,7 @@ function exportNCR(obs, photoUrls, sigs={}, logoUrl=''){
     <div class="meta-cell"><div class="meta-label">Raised By</div><div class="meta-val">${obs.reporter_name||'-'}</div></div>
     <div class="meta-cell"><div class="meta-label">Responsible Person</div><div class="meta-val">${obs.responsible_person||'-'}</div></div>
     <div class="meta-cell"><div class="meta-label">Required Closeout By</div><div class="meta-val">${obs.timeframe||'As directed'}</div></div>
-    <div class="meta-cell" style="flex:2"><div class="meta-label">Regulatory Framework</div><div class="meta-val">Dubai Municipality Code of Practice / Project HSE Plan / ADOSH-SF CoP / UAE Federal Law No. 8 of 1980</div></div>
+    <div class="meta-cell" style="flex:2"><div class="meta-label">Regulatory Framework</div><div class="meta-val">${esc(sigs.rpt_reg_framework||'Project HSE Plan / applicable local regulations')}</div></div>
   </div>
 
   <!-- DESCRIPTION -->
@@ -2343,7 +2343,7 @@ async function exportWarningLetterById(obsId){
   const photos=obs.observation_photos||[];
   const [photoUrls,sigsRes,projRes]=await Promise.all([
     Promise.all(photos.map(p=>getSignedUrl(p.file_path))),
-    db.from('project_settings').select('key,value').eq('project_id',currentProject.id).in('key',['sig_prepared_by']),
+    db.from('project_settings').select('key,value').eq('project_id',currentProject.id).in('key',RPT_KEYS),
     db.from('projects').select('logo_url,org_name').eq('id',currentProject.id).single()
   ]);
   const sigs={}; (sigsRes.data||[]).forEach(r=>{ sigs[r.key]=r.value; });
@@ -2405,7 +2405,7 @@ ${logoUrl?`<img src="${logoUrl}" style="height:44px;max-width:120px;object-fit:c
 <div class="cell"><div class="lbl">Location</div><div class="val">${esc(obs.location||'-')}</div></div>
 <div class="cell"><div class="lbl">Warning no.</div><div class="val">#${n}</div></div>
 <div class="cell"><div class="lbl">Issued by</div><div class="val">${esc(wl.issued_by||obs.reporter_name||'-')}</div></div>
-<div class="cell" style="flex:2"><div class="lbl">Regulatory framework</div><div class="val">Dubai Municipality Code of Practice / Project HSE Plan / ADOSH-SF CoP / UAE Federal Law No. 8 of 1980</div></div>
+<div class="cell" style="flex:2"><div class="lbl">Regulatory framework</div><div class="val">${esc(sigs.rpt_reg_framework||'Project HSE Plan / applicable local regulations')}</div></div>
 </div>
 <div class="sec"><div class="sec-t">1. Violation</div>
 <div class="body">Dear ${esc(wl.person_name)},<br/><br/>On ${fmt(vdate)} at ${esc(obs.location||'site')}, the following violation of site safety requirements was observed: <b>${esc(wl.violation)}</b>.</div></div>
@@ -4011,7 +4011,7 @@ function addTableFooter(doc,W,H,margin){
 }
 
 // ── REPORT SETTINGS ───────────────────────────────────────────
-const RPT_KEYS=['sig_prepared_by','sig_submitted_to','rpt_prep_name','rpt_prep_title','rpt_sub_name','rpt_sub_title','rpt_form_no'];
+const RPT_KEYS=['sig_prepared_by','sig_submitted_to','rpt_prep_name','rpt_prep_title','rpt_sub_name','rpt_sub_title','rpt_form_no','rpt_reg_framework'];
 let _sigPadActive=null; // tracks which canvas is being drawn on
 
 async function renderReportSettings(c){
@@ -4061,11 +4061,12 @@ function rptNamesCard(ex){
     ${f('rpt-prep-name','Prepared by - name',ex.rpt_prep_name,'e.g. Jane Doe')}${f('rpt-prep-title','Prepared by - job title',ex.rpt_prep_title,'e.g. HSE Engineer')}
     ${f('rpt-sub-name','Submitted to - name',ex.rpt_sub_name,'e.g. John Smith')}${f('rpt-sub-title','Submitted to - job title',ex.rpt_sub_title,'e.g. HSE Manager')}
     ${f('rpt-form-no','Form / document number (footer, optional)',ex.rpt_form_no,'e.g. ABC/FRM/HSE/019 Rev:-00')}
+    ${f('rpt-reg','Regulatory framework (shown on NCR and warning letters)',ex.rpt_reg_framework,'e.g. Project HSE Plan / local HSE code of practice')}
     <button class="btn btn-brand" style="padding:10px 16px" onclick="saveRptNames()">Save names</button><div id="rpt-names-msg" style="margin-top:8px;font-size:13px"></div></div>`;
 }
 async function saveRptNames(){
   const g=id=>document.getElementById(id).value.trim();
-  const rows=[['rpt_prep_name',g('rpt-prep-name')],['rpt_prep_title',g('rpt-prep-title')],['rpt_sub_name',g('rpt-sub-name')],['rpt_sub_title',g('rpt-sub-title')],['rpt_form_no',g('rpt-form-no')]].map(([key,value])=>({project_id:currentProject.id,key,value}));
+  const rows=[['rpt_prep_name',g('rpt-prep-name')],['rpt_prep_title',g('rpt-prep-title')],['rpt_sub_name',g('rpt-sub-name')],['rpt_sub_title',g('rpt-sub-title')],['rpt_form_no',g('rpt-form-no')],['rpt_reg_framework',g('rpt-reg')]].map(([key,value])=>({project_id:currentProject.id,key,value}));
   const m=document.getElementById('rpt-names-msg'); m.innerHTML='<span style="color:var(--text2)">Saving...</span>';
   const {error}=await db.from('project_settings').upsert(rows,{onConflict:'project_id,key'});
   m.innerHTML=error?`<span style="color:var(--red)">Error: ${esc(error.message)}</span>`:'<span style="color:var(--green)">✓ Saved. New reports will use these names.</span>';
@@ -5723,9 +5724,9 @@ function renderTNAForm(){
 
     <div style="font-weight:700;font-size:14px;margin-bottom:10px">Project Details</div>
     <div class="field-label">Company / Project</div>
-    <input type="text" id="tna-company" value="${esc(companyLabel)}" placeholder="e.g. TASETI — R1181" style="margin-bottom:10px" />
+    <input type="text" id="tna-company" value="${esc(companyLabel)}" placeholder="e.g. Acme Construction — Project 101" style="margin-bottom:10px" />
     <div class="field-label">Site / Location</div>
-    <input type="text" id="tna-site" placeholder="e.g. KEZAD ICAD III, Abu Dhabi" style="margin-bottom:10px" />
+    <input type="text" id="tna-site" placeholder="e.g. Site name and location" style="margin-bottom:10px" />
     <div class="field-label">Type of work / scope</div>
     <input type="text" id="tna-scope" placeholder="e.g. Underground utilities, excavation, lifting operations" style="margin-bottom:10px" />
     <div class="field-label">Workforce size (approximate)</div>
@@ -5755,7 +5756,7 @@ function renderTNAForm(){
       <option value="Client-specific HSE standards">Client-specific HSE standards</option>
     </select>
     <div class="field-label">Client / Main contractor (optional)</div>
-    <input type="text" id="tna-client" placeholder="e.g. AD Ports / KEZAD Group" style="margin-bottom:10px" />
+    <input type="text" id="tna-client" placeholder="e.g. Client or main contractor" style="margin-bottom:10px" />
     <div class="field-label">TNA prepared by</div>
     <input type="text" id="tna-preparedby" value="${esc(currentUser?.user_metadata?.full_name||'')}" placeholder="Your name" style="margin-bottom:10px" />
     <div class="field-label">TNA date</div>
@@ -6787,8 +6788,8 @@ async function openOwnerDashboard(){
     <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
       <div style="font-size:16px;font-weight:700;margin-bottom:12px">Create New Project</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <input type="text" id="new-company-name" placeholder="Company / Organisation (e.g. TASETI)" style="flex:1;min-width:200px" />
-        <input type="text" id="new-project-name" placeholder="Project name / reference (e.g. R1181)" style="flex:1;min-width:200px" />
+        <input type="text" id="new-company-name" placeholder="Company / Organisation" style="flex:1;min-width:200px" />
+        <input type="text" id="new-project-name" placeholder="Project name / reference" style="flex:1;min-width:200px" />
         <input type="email" id="new-admin-email" placeholder="Admin email address" style="flex:1;min-width:200px" />
         <input type="text" id="new-admin-role" placeholder="Admin role title" style="flex:1;min-width:160px" />
         <button class="btn btn-brand" onclick="ownerCreateProject()">Create & Invite Admin</button>
