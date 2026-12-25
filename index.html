@@ -5324,8 +5324,8 @@ function renderTrainItRegister(){
       const cCount = wRecs.filter(r=>r.status==='C').length;
       const total  = wRecs.length;
       return `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
-        <div>
-          <div style="font-weight:600;font-size:14px">${esc(w.name)}</div>
+        <div onclick="tsProfile('${w.id}')" style="cursor:pointer;flex:1;min-width:0">
+          <div style="font-weight:600;font-size:14px">${esc(w.name)} <span style="color:var(--brand);font-size:12px">›</span></div>
           <div class="small">${esc(w.role_designation)}</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
@@ -5340,7 +5340,8 @@ function renderTrainItRegister(){
 
   return `
     <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-      <button class="btn btn-brand" style="flex:1;padding:11px;min-width:120px" onclick="showAddWorkerModal()">+ Add Worker</button>
+      <button class="btn btn-brand" style="flex:1 1 100%;padding:13px;font-size:15px" onclick="tsStart()">✍ Training Session (sign-in)</button>
+      <button class="btn btn-ghost" style="flex:1;padding:11px;min-width:120px" onclick="showAddWorkerModal()">+ Add Worker</button>
       <button class="btn btn-ghost" style="flex:1;padding:11px;min-width:120px" onclick="showBulkImportModal()">⬆ Bulk Import</button>
       <button class="btn btn-ghost" style="flex:1;padding:11px;min-width:120px" onclick="exportTrainingMatrix()">⬇ Export Excel</button>
     </div>
@@ -5933,6 +5934,272 @@ async function deleteWorker(wId){
   await db.from('training_records').delete().eq('worker_id',wId);
   await db.from('training_workers').delete().eq('id',wId);
   await loadTrainItData(); renderContent();
+}
+
+// ── TRAINIT: TRAINING SESSION + E-SIGNATURES + DECLARATIONS ───────────────
+let _ts=null;
+const TS_DECL={
+  en:'I confirm that I attended and received the training stated above, that I understood it, and that I will follow it on site.',
+  ar:'أقرّ بأنني حضرت وتلقّيت التدريب المذكور أعلاه، وفهمته، وسألتزم به في الموقع.',
+  ur:'میں تصدیق کرتا/کرتی ہوں کہ میں نے اوپر بیان کردہ تربیت میں شرکت کی، اسے سمجھا، اور سائٹ پر اس پر عمل کروں گا/گی۔'
+};
+const TS_TOPICS=['HSE Induction','Excavation & Trench Safety','Manual Handling','Heat Stress','Electrical Safety','Fire Safety','PPE General','Housekeeping','Confined Space Awareness','Working at Height','Lifting Operations','First Aid / Basic Life Support','Fire Warden','Permit to Work (PTW)','Task Risk Assessment (TRA)','Emergency Response','Toolbox Talk'];
+
+function tsFmtDate(d){ try{ return new Date(String(d).slice(0,10)+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ return d||''; } }
+function tsTrainerDefault(){
+  const raw=(currentProject?.full_name||currentUser?.user_metadata?.full_name||'').trim();
+  const name=(!raw||raw.includes('@'))?'':raw;
+  const role=(currentProject?.role_title||'').trim();
+  return name?(role?`${name}, ${role}`:name):'';
+}
+function tsOverlay(html){
+  let o=document.getElementById('ts-overlay');
+  if(!o){ o=document.createElement('div'); o.id='ts-overlay'; o.style.cssText='position:fixed;inset:0;z-index:300;background:var(--bg,var(--surface));overflow-y:auto;-webkit-overflow-scrolling:touch'; document.body.appendChild(o); }
+  o.innerHTML='<div style="max-width:560px;margin:0 auto;padding:16px 16px 90px">'+html+'</div>'; o.scrollTop=0;
+}
+async function tsClose(){ document.getElementById('ts-overlay')?.remove(); _ts=null; await loadTrainItData(); renderContent(); }
+function tsSigned(rec){ return !!(rec&&rec.signature); }
+function tsRecFor(wid){ if(!_ts) return null; const t=_ts.topic.toLowerCase(); return trainingRecords.find(r=>r.worker_id===wid&&(r.topic||'').toLowerCase()===t&&r.training_type==='internal'); }
+function tsCollect(){
+  if(!_ts) return;
+  const g=id=>document.getElementById(id);
+  if(g('ts-topic')) _ts.topic=g('ts-topic').value.trim();
+  if(g('ts-date')) _ts.date=g('ts-date').value;
+  if(g('ts-trainer')) _ts.trainer=g('ts-trainer').value.trim();
+  if(g('ts-lang')) _ts.lang=g('ts-lang').value;
+  if(g('ts-list')) _ts.ids=[...document.querySelectorAll('.ts-chk:checked')].map(x=>x.value);
+}
+
+async function tsStart(){
+  _ts={topic:'',date:new Date().toISOString().split('T')[0],trainer:tsTrainerDefault(),lang:'en',ids:[],sig:null,step:'setup'};
+  tsSetup();
+  try{ const r=await db.from('project_settings').select('key,value').eq('project_id',currentProject.id).eq('key','sig_prepared_by'); _ts.sig=(r.data&&r.data[0]&&r.data[0].value)||''; }catch(e){ _ts.sig=''; }
+  const n=document.getElementById('ts-sig-note'); if(n) n.innerHTML=_ts.sig?'✅ Your saved signature will appear on every declaration.':'⚠️ No trainer signature saved in project settings yet. Declarations will have a blank trainer signature box.';
+}
+
+function tsSetup(){
+  const allTopics=[...new Set([...trainingRecords.map(r=>r.topic),...TS_TOPICS])].filter(Boolean).sort();
+  const groups=[...new Set(trainingWorkers.map(w=>w.group_name))];
+  const rows=groups.map(g=>{
+    const ws=trainingWorkers.filter(w=>w.group_name===g);
+    return `<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-weight:700;font-size:13px;color:#185fa5">${esc(g||'Workers')}</div><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="tsGroupToggle(this)">Select all</button></div>${ws.map(w=>`<label class="ts-row" data-name="${esc(w.name.toLowerCase())}" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:14px"><input type="checkbox" class="ts-chk" value="${w.id}" ${_ts.ids.includes(w.id)?'checked':''} style="width:20px;height:20px;flex-shrink:0"><span><b>${esc(w.name)}</b><br><span class="small">${esc(w.role_designation||'')}</span></span></label>`).join('')}</div>`;
+  }).join('');
+  tsOverlay(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-weight:700;font-size:18px">Training session</div><button class="btn btn-ghost" style="padding:6px 12px" onclick="tsClose()">✕ Close</button></div>
+    <div class="field-label">Topic (pick or type)</div>
+    <input type="text" id="ts-topic" list="ts-topic-list" placeholder="e.g. Excavation & Trench Safety" value="${esc(_ts.topic)}" style="margin-bottom:10px" />
+    <datalist id="ts-topic-list">${allTopics.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
+    <div style="display:flex;gap:10px"><div style="flex:1"><div class="field-label">Date</div><input type="date" id="ts-date" value="${_ts.date}" style="margin-bottom:10px" /></div></div>
+    <div class="field-label">Trainer (name, title)</div>
+    <input type="text" id="ts-trainer" placeholder="e.g. Kindness Njoku, HSE Engineer" value="${esc(_ts.trainer)}" style="margin-bottom:6px" />
+    <div id="ts-sig-note" class="small" style="margin-bottom:10px;color:var(--text2)">${_ts.sig===null?'Checking trainer signature...':(_ts.sig?'✅ Your saved signature will appear on every declaration.':'⚠️ No trainer signature saved in project settings yet. Declarations will have a blank trainer signature box.')}</div>
+    <div class="field-label">Declaration shown to workers</div>
+    <select id="ts-lang" style="margin-bottom:14px"><option value="en" ${_ts.lang==='en'?'selected':''}>English</option><option value="en,ar" ${_ts.lang==='en,ar'?'selected':''}>English + Arabic</option><option value="en,ur" ${_ts.lang==='en,ur'?'selected':''}>English + Urdu</option><option value="en,ar,ur" ${_ts.lang==='en,ar,ur'?'selected':''}>English + Arabic + Urdu</option></select>
+    <div style="font-weight:700;margin:6px 0">Who attended?</div>
+    <input type="text" placeholder="Search name..." oninput="tsFilter(this.value)" style="margin-bottom:10px" />
+    <div id="ts-list">${rows||'<div class="card small">No workers in the register yet. Add names below.</div>'}</div>
+    <div class="card" style="margin-bottom:10px"><div style="font-weight:700;font-size:13px;margin-bottom:8px">+ Add someone not in the register</div>
+      <input type="text" id="ts-newname" placeholder="Full name" style="margin-bottom:8px" />
+      <input type="text" id="ts-newrole" placeholder="Role / designation (e.g. Flagman)" style="margin-bottom:8px" />
+      <input type="text" id="ts-newgroup" placeholder="Group / company" value="Main Workforce" style="margin-bottom:8px" />
+      <button class="btn btn-ghost" style="width:100%;padding:10px" onclick="tsAddPerson()">Add and tick</button></div>
+    <div id="ts-err" style="display:none;color:var(--red);font-size:13px;margin-bottom:8px"></div>
+    <button class="btn btn-brand" style="width:100%;padding:14px;font-size:16px" onclick="tsGoSign()">Start signing →</button>`);
+}
+function tsFilter(q){ q=(q||'').toLowerCase().trim(); document.querySelectorAll('.ts-row').forEach(r=>{ r.style.display=(!q||r.dataset.name.includes(q))?'flex':'none'; }); }
+function tsGroupToggle(btn){ const card=btn.closest('.card'); const boxes=[...card.querySelectorAll('.ts-chk')].filter(b=>b.closest('.ts-row').style.display!=='none'); const all=boxes.every(b=>b.checked); boxes.forEach(b=>b.checked=!all); btn.textContent=all?'Select all':'Clear'; }
+async function tsAddPerson(){
+  tsCollect();
+  const name=document.getElementById('ts-newname').value.trim(), role=document.getElementById('ts-newrole').value.trim()||'Worker', group=document.getElementById('ts-newgroup').value.trim()||'Main Workforce';
+  const err=document.getElementById('ts-err');
+  if(!name){ err.textContent='Type the person\'s name first.'; err.style.display='block'; return; }
+  const {data,error}=await db.from('training_workers').insert({project_id:currentProject.id,name,role_designation:role,group_name:group,created_by:currentUser.id}).select('id').single();
+  if(error){ err.textContent='Could not add: '+error.message; err.style.display='block'; return; }
+  await loadTrainItData(); _ts.ids.push(data.id); tsSetup();
+  const n=document.getElementById('ts-sig-note'); if(n) n.innerHTML=_ts.sig?'✅ Your saved signature will appear on every declaration.':'⚠️ No trainer signature saved in project settings yet.';
+}
+function tsGoSign(){
+  tsCollect();
+  const err=document.getElementById('ts-err');
+  if(!_ts.topic){ err.textContent='Enter or pick the training topic.'; err.style.display='block'; return; }
+  if(!_ts.date){ err.textContent='Pick the training date.'; err.style.display='block'; return; }
+  if(!_ts.trainer){ err.textContent='Enter the trainer name.'; err.style.display='block'; return; }
+  if(!_ts.ids.length){ err.textContent='Tick at least one attendee.'; err.style.display='block'; return; }
+  tsList();
+}
+
+function tsList(){
+  const ws=_ts.ids.map(id=>trainingWorkers.find(w=>w.id===id)).filter(Boolean);
+  const isDone=w=>{ const r=tsRecFor(w.id); return tsSigned(r)&&String(r.training_date||'').slice(0,10)===_ts.date; };
+  const done=ws.filter(isDone).length;
+  tsOverlay(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="font-weight:700;font-size:17px">${esc(_ts.topic)}</div><button class="btn btn-ghost" style="padding:6px 12px" onclick="tsSetup()">← Edit</button></div>
+    <div class="small" style="margin-bottom:10px;color:var(--text2)">${esc(tsFmtDate(_ts.date))} &nbsp;|&nbsp; ${esc(_ts.trainer)}</div>
+    <div style="font-weight:700;margin-bottom:8px">${done} of ${ws.length} signed</div>
+    <div style="height:8px;border-radius:999px;background:var(--border);margin-bottom:14px;overflow:hidden"><div style="height:100%;width:${ws.length?Math.round(done/ws.length*100):0}%;background:#27ae60"></div></div>
+    ${ws.map(w=>{ const ok=isDone(w); return `<div onclick="tsSign('${w.id}')" style="display:flex;justify-content:space-between;align-items:center;padding:14px;margin-bottom:8px;border-radius:10px;background:var(--surface);border:2px solid ${ok?'#27ae60':'var(--border)'};cursor:pointer"><div><div style="font-weight:600;font-size:15px">${esc(w.name)}</div><div class="small">${esc(w.role_designation||'')}</div></div><div style="font-weight:700;color:${ok?'#27ae60':'var(--brand)'}">${ok?'✓ Signed':'Tap to sign'}</div></div>`; }).join('')}
+    <button class="btn btn-brand" style="width:100%;padding:14px;font-size:16px;margin-top:10px" onclick="tsFinish()">Finish session</button>`);
+}
+
+let _tsPad={drawing:false,dirty:false,last:null,cv:null,ctx:null};
+function tsSign(wid){
+  const w=trainingWorkers.find(x=>x.id===wid); if(!w) return;
+  _ts.signing=wid;
+  const langs=(_ts.lang||'en').split(',');
+  tsOverlay(`
+    <button class="btn btn-ghost" style="padding:6px 12px;margin-bottom:12px" onclick="tsList()">← Back</button>
+    <div class="card" style="margin-bottom:12px;font-size:14px;line-height:1.5"><b>Topic:</b> ${esc(_ts.topic)}<br><b>Date:</b> ${esc(tsFmtDate(_ts.date))}<br><b>Trainer:</b> ${esc(_ts.trainer)}</div>
+    <div class="card" style="margin-bottom:12px"><div style="font-weight:700;font-size:16px;margin-bottom:8px">${esc(w.name)}</div>
+      ${langs.map(l=>`<div ${l==='en'?'':'dir="rtl"'} style="font-size:15px;line-height:1.6;margin-bottom:6px">${TS_DECL[l]}</div>`).join('')}</div>
+    <div class="field-label">Sign here</div>
+    <canvas id="ts-cv" style="width:100%;height:210px;border:2px dashed #999;border-radius:10px;background:#fff;touch-action:none;display:block;margin-bottom:10px"></canvas>
+    <div id="ts-err" style="display:none;color:var(--red);font-size:13px;margin-bottom:8px"></div>
+    <div style="display:flex;gap:10px"><button class="btn btn-ghost" style="flex:.6;padding:14px" onclick="tsPadInit()">Clear</button><button class="btn btn-brand" id="ts-submit" style="flex:1;padding:14px;font-size:16px" onclick="tsSubmit()">Submit signature</button></div>`);
+  setTimeout(tsPadInit,30);
+}
+function tsPadInit(){
+  const cv=document.getElementById('ts-cv'); if(!cv) return;
+  const r=window.devicePixelRatio||1, b=cv.getBoundingClientRect();
+  cv.width=b.width*r; cv.height=b.height*r;
+  const ctx=cv.getContext('2d'); ctx.scale(r,r); ctx.lineWidth=2.6; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#111';
+  _tsPad={drawing:false,dirty:false,last:null,cv,ctx};
+  const pt=e=>{ const bb=cv.getBoundingClientRect(); return {x:e.clientX-bb.left,y:e.clientY-bb.top}; };
+  cv.onpointerdown=e=>{ e.preventDefault(); cv.setPointerCapture(e.pointerId); _tsPad.drawing=true; const p=pt(e); _tsPad.last=p; ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+.1,p.y+.1); ctx.stroke(); _tsPad.dirty=true; };
+  cv.onpointermove=e=>{ if(!_tsPad.drawing) return; e.preventDefault(); const p=pt(e); ctx.beginPath(); ctx.moveTo(_tsPad.last.x,_tsPad.last.y); ctx.lineTo(p.x,p.y); ctx.stroke(); _tsPad.last=p; };
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>{ cv['on'+t]=()=>{ _tsPad.drawing=false; }; });
+}
+async function tsSubmit(){
+  const err=document.getElementById('ts-err'), btn=document.getElementById('ts-submit');
+  if(!_tsPad.dirty){ err.textContent='Please sign in the box first.'; err.style.display='block'; return; }
+  const o=document.createElement('canvas'); o.width=400; o.height=160; const c=o.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,400,160); c.drawImage(_tsPad.cv,0,0,400,160);
+  const sig=o.toDataURL('image/png');
+  btn.disabled=true; btn.textContent='Saving...'; err.style.display='none';
+  const _ex=tsRecFor(_ts.signing);
+  const payload={project_id:currentProject.id,worker_id:_ts.signing,topic:_ex?_ex.topic:_ts.topic,training_type:'internal',training_date:_ts.date,status:'C',created_by:currentUser.id,updated_at:new Date().toISOString(),signature:sig,signed_at:new Date().toISOString(),trainer_name:_ts.trainer};
+  const {error}=await db.from('training_records').upsert(payload,{onConflict:'worker_id,topic,training_type'});
+  if(error){
+    btn.disabled=false; btn.textContent='Submit signature';
+    err.textContent=/signature|signed_at|trainer_name|column/i.test(error.message)?'Database not ready: run the Train It signature SQL in Supabase first. ('+error.message+')':'Not saved: '+error.message;
+    err.style.display='block'; return;
+  }
+  await loadTrainItData(); tsList();
+}
+function tsFinish(){
+  const ws=_ts.ids.map(id=>trainingWorkers.find(w=>w.id===id)).filter(Boolean);
+  const n=ws.filter(w=>{ const r=tsRecFor(w.id); return tsSigned(r)&&String(r.training_date||'').slice(0,10)===_ts.date; }).length;
+  tsOverlay(`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:44px">✅</div><div style="font-weight:700;font-size:18px;margin:8px 0">Session saved</div><div class="small" style="margin-bottom:6px">${esc(_ts.topic)} — ${esc(tsFmtDate(_ts.date))}</div><div style="margin-bottom:18px">${n} of ${ws.length} signed. Completed trainings are now in the register.</div>
+    <button class="btn btn-brand" style="width:100%;padding:14px;margin-bottom:10px" onclick="tsAttendancePdf(_ts.topic,_ts.date)">⬇ Download attendance sheet (PDF)</button>
+    <button class="btn btn-ghost" style="width:100%;padding:12px;margin-bottom:10px" onclick="tsList()">← Back to signing</button>
+    <button class="btn btn-ghost" style="width:100%;padding:12px" onclick="tsClose()">Close</button></div>`);
+}
+
+// ── Worker profile ─────────────────────────────────────────
+function tsProfile(wid){
+  const w=trainingWorkers.find(x=>x.id===wid); if(!w) return;
+  const recs=trainingRecords.filter(r=>r.worker_id===wid).sort((a,b)=>String(b.training_date||'').localeCompare(String(a.training_date||'')));
+  const stLbl={C:'Completed',P:'Planned',E:'Expired',N:'N/A'};
+  const nSigned=recs.filter(tsSigned).length;
+  tsOverlay(`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px"><div><div style="font-weight:700;font-size:18px">${esc(w.name)}</div><div class="small">${esc(w.role_designation||'')} &nbsp;|&nbsp; ${esc(w.group_name||'')}</div></div><button class="btn btn-ghost" style="padding:6px 12px" onclick="document.getElementById('ts-overlay').remove()">✕ Close</button></div>
+    ${nSigned>1?`<button class="btn btn-brand" style="width:100%;padding:12px;margin-bottom:12px" onclick="tsDeclPdf('${w.id}')">⬇ Download all declarations (${nSigned})</button>`:''}
+    ${recs.length?recs.map(r=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px"><div style="font-weight:600;font-size:14px">${esc(r.topic)}</div><div class="small" style="white-space:nowrap">${esc(stLbl[r.status]||r.status||'')}</div></div>
+      <div class="small" style="color:var(--text2);margin:2px 0 6px">${r.training_date?esc(tsFmtDate(r.training_date)):'No date'} &nbsp;|&nbsp; ${r.training_type==='external'?'External':'Internal'}${r.trainer_name?' &nbsp;|&nbsp; '+esc(r.trainer_name):''}</div>
+      ${tsSigned(r)?`<div style="display:flex;justify-content:space-between;align-items:center"><span style="color:#27ae60;font-weight:700;font-size:13px">✍ Signed ${r.signed_at?esc(new Date(r.signed_at).toLocaleDateString('en-GB')):''}</span><button class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="tsDeclPdf('${w.id}','${r.id}')">⬇ Declaration</button></div>`:'<div class="small" style="color:var(--text2)">Not signed</div>'}</div>`).join(''):'<div class="card small">No training recorded for this worker yet.</div>'}
+    <button class="btn btn-ghost" style="width:100%;padding:12px;margin-top:6px" onclick="document.getElementById('ts-overlay').remove();showLogTrainingModal('${w.id}','${esc(w.name).replace(/'/g,'')}')">+ Log training manually</button>`);
+}
+
+// ── PDFs ───────────────────────────────────────────────────
+async function tsAssets(){
+  let logo=null, org=(currentProject.org_name||currentProject.name||''), sig='';
+  try{
+    const [p,s]=await Promise.all([db.from('projects').select('logo_url,org_name').eq('id',currentProject.id).single(), db.from('project_settings').select('key,value').eq('project_id',currentProject.id).eq('key','sig_prepared_by')]);
+    if(p.data?.org_name) org=p.data.org_name;
+    const lu=p.data?.logo_url||currentProject.logo_url||null; if(lu) logo=await fetchImageAsBase64(lu);
+    sig=(s.data&&s.data[0]&&s.data[0].value)||''; if(sig&&!sig.startsWith('data:')) sig=await fetchImageAsBase64(sig)||'';
+  }catch(e){ console.warn('tsAssets',e); }
+  return {logo,org,sig};
+}
+function tsImgFmt(d){ return d&&d.startsWith('data:image/png')?'PNG':'JPEG'; }
+async function tsLogoBox(doc,logo,x,y,w,h){
+  if(!logo) return;
+  try{
+    const dim=await new Promise(res=>{const im=new Image(); im.onload=()=>res({w:im.naturalWidth||1,h:im.naturalHeight||1}); im.onerror=()=>res(null); im.src=logo;});
+    if(!dim) return; const k=Math.min(w/dim.w,h/dim.h), lw=dim.w*k, lh=dim.h*k;
+    doc.addImage(logo,tsImgFmt(logo),x+(w-lw)/2,y+(h-lh)/2,lw,lh);
+  }catch(e){}
+}
+function tsBanner(doc,A,title){
+  doc.setFillColor(0,70,127); doc.rect(0,0,210,24,'F');
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(title,12,11);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text((A.org||'').toUpperCase().slice(0,60),12,18);
+  if(A.logo){ doc.setFillColor(255,255,255); doc.rect(160,3,40,18,'F'); }
+}
+function tsSafe(s){ return String(s||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'_').slice(0,40)||'File'; }
+
+async function tsDeclPdf(wid,recId){
+  const w=trainingWorkers.find(x=>x.id===wid); if(!w) return;
+  let recs=trainingRecords.filter(r=>r.worker_id===wid&&tsSigned(r));
+  if(recId) recs=recs.filter(r=>r.id===recId);
+  recs.sort((a,b)=>String(a.training_date||'').localeCompare(String(b.training_date||'')));
+  if(!recs.length){ alert('No signed training found.'); return; }
+  showProgress('Building declaration...');
+  try{
+    const A=await tsAssets(); const {jsPDF}=window.jspdf; const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    for(let i=0;i<recs.length;i++){
+      if(i>0) doc.addPage();
+      const r=recs[i];
+      tsBanner(doc,A,'TRAINING DECLARATION'); await tsLogoBox(doc,A.logo,161,4,38,16);
+      doc.setTextColor(30,30,30); let y=36;
+      const info=[['Learner',w.name],['Designation',w.role_designation||''],['Group / Company',w.group_name||''],['Project',currentProject.name||''],['Training topic',r.topic],['Training date',tsFmtDate(r.training_date)],['Trainer',r.trainer_name||'']];
+      info.forEach(([k,v])=>{ doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text(k,14,y); doc.setFont('helvetica','normal'); const ln=doc.splitTextToSize(String(v||'-'),120); doc.text(ln,62,y); y+=Math.max(7,ln.length*5+2); doc.setDrawColor(225,225,225); doc.line(14,y-4.5,196,y-4.5); });
+      y+=6; doc.setFillColor(243,238,232); doc.rect(14,y,182,36,'F');
+      doc.setFont('helvetica','normal'); doc.setFontSize(11);
+      const txt=`I, ${w.name}, confirm that on ${tsFmtDate(r.training_date)} I attended and received training on: ${r.topic}, delivered by ${r.trainer_name||'the trainer'} for ${currentProject.name||'the project'}. I understood the content and I will follow it on site.`;
+      doc.text(doc.splitTextToSize(txt,172),19,y+8);
+      y+=52;
+      doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Trainer (gave the training)',14,y); doc.text('Learner (received the training)',112,y);
+      doc.setFont('helvetica','normal'); doc.setFontSize(10);
+      doc.text(doc.splitTextToSize(r.trainer_name||'',84),14,y+6); doc.text(doc.splitTextToSize(w.name,84),112,y+6);
+      const by=y+14; doc.setDrawColor(150,150,150); doc.rect(14,by,84,32,'S'); doc.rect(112,by,84,32,'S');
+      try{ if(A.sig) doc.addImage(A.sig,tsImgFmt(A.sig),18,by+2,60,26); }catch(e){}
+      try{ doc.addImage(r.signature,'PNG',116,by+2,70,28); }catch(e){}
+      doc.setFontSize(9); doc.setTextColor(90,90,90);
+      doc.text('Date: '+tsFmtDate(r.training_date),14,by+39);
+      doc.text('Signed: '+(r.signed_at?new Date(r.signed_at).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):''),112,by+39);
+      doc.setFontSize(8); doc.setTextColor(140,140,140); doc.text('Generated by FLAGIT TrainIT  |  '+new Date().toLocaleDateString('en-GB'),14,288);
+    }
+    doc.save(`Training_Declaration_${tsSafe(w.name)}_${recs.length===1?tsSafe(recs[0].topic):'All'}.pdf`);
+  }catch(e){ console.error(e); alert('Could not build the declaration: '+e.message); }
+  hideProgress();
+}
+
+async function tsAttendancePdf(topic,date){
+  const t=(topic||'').toLowerCase();
+  const recs=trainingRecords.filter(r=>(r.topic||'').toLowerCase()===t&&String(r.training_date||'').slice(0,10)===String(date).slice(0,10)&&tsSigned(r));
+  if(!recs.length){ alert('No signatures recorded for this session yet.'); return; }
+  showProgress('Building attendance sheet...');
+  try{
+    const A=await tsAssets(); const {jsPDF}=window.jspdf; const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    const trainer=recs[0].trainer_name||'';
+    const head=async()=>{ tsBanner(doc,A,'TRAINING ATTENDANCE RECORD'); await tsLogoBox(doc,A.logo,161,4,38,16); doc.setTextColor(30,30,30); doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.text('Topic:',14,32); doc.text('Date:',14,38); doc.text('Trainer:',14,44); doc.text('Project:',110,38); doc.setFont('helvetica','normal'); doc.text(doc.splitTextToSize(topic,150),30,32); doc.text(tsFmtDate(date),30,38); doc.text(trainer,30,44); doc.text(currentProject.name||'',127,38);
+      doc.setFillColor(0,70,127); doc.rect(14,50,182,7,'F'); doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.text('#',16,54.8); doc.text('Name',24,54.8); doc.text('Designation',82,54.8); doc.text('Signature',136,54.8); doc.text('Signed at',172,54.8); return 57; };
+    let y=await head(); const rowH=17;
+    for(let i=0;i<recs.length;i++){
+      if(y+rowH>262){ doc.addPage(); y=await head(); }
+      const r=recs[i], w=trainingWorkers.find(x=>x.id===r.worker_id)||{name:'?',role_designation:''};
+      doc.setDrawColor(210,210,210); doc.rect(14,y,182,rowH,'S'); doc.setTextColor(30,30,30); doc.setFont('helvetica','normal'); doc.setFontSize(9);
+      doc.text(String(i+1),16,y+10); doc.text(doc.splitTextToSize(w.name,56),24,y+8); doc.text(doc.splitTextToSize(w.role_designation||'',50),82,y+8);
+      try{ doc.addImage(r.signature,'PNG',128,y+2,34,13.6); }catch(e){}
+      doc.setFontSize(7.5); doc.text(r.signed_at?new Date(r.signed_at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'',169,y+9);
+      y+=rowH;
+    }
+    if(y+34>285){ doc.addPage(); y=20; }
+    y+=10; doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(30,30,30); doc.text('Trainer',14,y); doc.setFont('helvetica','normal'); doc.text(trainer,14,y+5);
+    doc.setDrawColor(150,150,150); doc.rect(14,y+8,70,24,'S'); try{ if(A.sig) doc.addImage(A.sig,tsImgFmt(A.sig),17,y+9,60,22); }catch(e){}
+    doc.setFontSize(8); doc.setTextColor(140,140,140); doc.text('Generated by FLAGIT TrainIT  |  '+new Date().toLocaleDateString('en-GB'),14,290);
+    doc.save(`Training_Attendance_${tsSafe(topic)}_${String(date).slice(0,10)}.pdf`);
+  }catch(e){ console.error(e); alert('Could not build the attendance sheet: '+e.message); }
+  hideProgress();
 }
 
 async function exportTrainingMatrix(){
