@@ -5047,8 +5047,8 @@ async function generateReport(){
   let y=18;
   const cols=[
     {h:'Obs No',w:12},{h:'Date',w:20},{h:'Time',w:14},{h:'Location',w:22},
-    {h:'Observer',w:24},{h:'Category',w:24},{h:'Risk\nLevel',w:14},{h:'Hazard\nCodes',w:18},
-    {h:'Description / Hazards',w:38},{h:'Recommended Action',w:40},
+    {h:'Observer',w:20},{h:'Category',w:22},{h:'Risk\nLevel',w:14},{h:'Hazard\nCodes',w:18},
+    {h:'Description / Hazards',w:44},{h:'Recommended Action',w:40},
     {h:'Responsible\nPerson',w:22},{h:'Status',w:26},{h:'NCR Ref',w:14}
   ];
 
@@ -5065,8 +5065,31 @@ async function generateReport(){
   y+=8;
 
   const RISK_LABEL={'1':'1-High','2':'2-Medium','3':'3-Low','High':'1-High','Medium':'2-Medium','Low':'3-Low'};
+  const LINE_H=2.1, PAD=2.4;
   observations.forEach((obs,idx)=>{
-    const rowH=12;
+    const obsDate=obs.created_at?new Date(obs.created_at).toLocaleDateString('en-GB'):'';
+    const obsTime=obs.created_at?new Date(obs.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
+    const rl=obs.risk_level||obs.severity||'';
+    const vals=[
+      String(idx+1),
+      obsDate,
+      obsTime,
+      obs.location||'-',
+      obs.reporter_name||'-',
+      obs.category||'-',
+      RISK_LABEL[rl]||rl,
+      obs.hazard_codes||'-',
+      obs.description||'-',
+      obs.recommendation||'-',
+      obs.responsible_person||'-',
+      (closeTypeLabel(obs)||obs.status||'-'),
+      obs.ncr_ref||'-'
+    ];
+    // Full text, wrapped to each column; row height grows to fit the longest cell (nothing is cut off)
+    doc.setFontSize(5); doc.setFont('helvetica','normal');
+    const wrapped=vals.map((v,vi)=>doc.splitTextToSize(String(v),cols[vi].w-1.5));
+    const maxLines=Math.max(...wrapped.map(w=>w.length));
+    const rowH=Math.max(12, maxLines*LINE_H+PAD);
     if(y+rowH>H-12){
       doc.addPage();
       doc.setFillColor(0,70,127); doc.rect(0,0,W,8,'F');
@@ -5087,30 +5110,11 @@ async function generateReport(){
     const bg=idx%2===0?[249,251,255]:[255,255,255];
     doc.setFillColor(...bg); doc.rect(margin,y,contentW,rowH,'F');
     doc.setDrawColor(200,210,225);
-    const obsDate=obs.created_at?new Date(obs.created_at).toLocaleDateString('en-GB'):'';
-    const obsTime=obs.created_at?new Date(obs.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
-    const rl=obs.risk_level||obs.severity||'';
-    const vals=[
-      String(idx+1),
-      obsDate,
-      obsTime,
-      obs.location||'-',
-      obs.reporter_name||'-',
-      obs.category||'-',
-      RISK_LABEL[rl]||rl,
-      obs.hazard_codes||'-',
-      obs.description||'-',
-      obs.recommendation||'-',
-      obs.responsible_person||'-',
-      (closeTypeLabel(obs)||obs.status||'-'),
-      obs.ncr_ref||'-'
-    ];
     let cx=margin;
-    vals.forEach((val,vi)=>{
+    wrapped.forEach((lines,vi)=>{
       doc.rect(cx,y,cols[vi].w,rowH,'S');
       doc.setTextColor(30,30,30); doc.setFontSize(5); doc.setFont('helvetica','normal');
-      const clipped=doc.splitTextToSize(String(val),cols[vi].w-1.5);
-      doc.text(clipped.slice(0,2),cx+0.8,y+3.5);
+      doc.text(lines,cx+0.8,y+3);
       cx+=cols[vi].w;
     });
     y+=rowH;
