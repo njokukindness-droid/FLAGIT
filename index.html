@@ -5492,10 +5492,11 @@ async function eqDelete(id){ if(!confirm('Delete this equipment and ALL its insp
 function inItemsFor(e,type){ const list=type==='third'?CK_THIRD:eqCat(e.category).k; return list.map(q=>({q,r:'',n:''})); }
 async function inStart(eid){
   const e=eid?eqList.find(x=>x.id===eid):null;
-  _in={eid:eid||'',type:(e&&eqCat(e.category).g==='Lifting gear')?'monthly':'preuse',date:eqToday(),inspector:(typeof tsTrainerDefault==='function'?tsTrainerDefault().split(',')[0]:''),items:e?inItemsFor(e,'preuse'):[],comments:'',photos:[],cno:'',cby:'',cexp:'',next:'',operator:'',tagout:true,raise:true,useSaved:false,assets:null};
+  _in={eid:eid||'',type:(e&&eqCat(e.category).g==='Lifting gear')?'monthly':'preuse',date:eqToday(),inspector:(typeof tsTrainerDefault==='function'?tsTrainerDefault().split(',')[0]:''),items:e?inItemsFor(e,'preuse'):[],comments:'',photos:[],cno:'',cby:'',cexp:'',next:'',desig:'',tagout:true,raise:true,useSaved:false,assets:null};
   if(e) _in.items=inItemsFor(e,_in.type);
   document.getElementById('in-overlay')?.remove();
   inRender(); tsAssets().then(a=>{ if(_in){ _in.assets=a; inSigNote(); } }).catch(()=>{});
+  db.from('project_settings').select('value').eq('project_id',currentProject.id).eq('key','rpt_prep_title').maybeSingle().then(r=>{ if(_in&&!_in.desig&&r.data&&r.data.value){ _in.desig=r.data.value; const d=document.getElementById('in-desig'); if(d&&!d.value) d.value=r.data.value; } }).catch(()=>{});
 }
 function inCollect(){
   if(!_in) return; const g=id=>document.getElementById(id);
@@ -5508,7 +5509,7 @@ function inCollect(){
   if(g('in-cby')) _in.cby=g('in-cby').value.trim();
   if(g('in-cexp')) _in.cexp=g('in-cexp').value;
   if(g('in-next')) _in.next=g('in-next').value;
-  if(g('in-op')) _in.operator=g('in-op').value.trim();
+  if(g('in-desig')) _in.desig=g('in-desig').value.trim();
   if(g('in-tagout')) _in.tagout=g('in-tagout').checked;
   if(g('in-raise')) _in.raise=g('in-raise').checked;
   if(g('in-saved')) _in.useSaved=g('in-saved').checked;
@@ -5517,12 +5518,13 @@ function inCollect(){
 function inEqChanged(){ inCollect(); const e=eqList.find(x=>x.id===_in.eid); _in.items=e?inItemsFor(e,_in.type):[]; _in.next=''; inRender(); }
 function inTypeChanged(){ inCollect(); const e=eqList.find(x=>x.id===_in.eid); if(e) _in.items=inItemsFor(e,_in.type); _in.next=''; inRender(); }
 function inRow(i){
-  const it=_in.items[i]; const b=(r,l,col)=>`<button type="button" onclick="inSet(${i},'${r}')" style="flex:1;padding:8px 0;font-size:13px;font-weight:700;border:1px solid ${it.r===r?col:'var(--border)'};background:${it.r===r?col:'transparent'};color:${it.r===r?'#fff':'var(--text2)'};border-radius:8px">${l}</button>`;
-  return `<div id="in-row-${i}" class="card" style="margin-bottom:8px;padding:10px 12px;${it.r==='F'?'border-color:#c0392b':''}"><div style="font-size:13px;margin-bottom:8px">${i+1}. ${EE(it.q)}</div><div style="display:flex;gap:6px">${b('P','Pass','#27ae60')}${b('F','Fail','#c0392b')}${b('N','N/A','#7f8c8d')}</div>${it.r==='F'?`<input type="text" id="in-note-${i}" value="${EE(it.n)}" placeholder="Describe the defect" style="margin-top:8px" />`:''}</div>`;
+  const it=_in.items[i];
+  const b=(r,l)=>{ const on=it.r===r; return `<button type="button" onclick="inSet(${i},'${r}')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 0;font-size:13px;font-weight:600;border:1px solid ${on?'#1f3fbf':'var(--border)'};background:${on?'rgba(31,63,191,.07)':'transparent'};color:var(--text);border-radius:8px"><span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.6px solid ${on?'#1f3fbf':'#8a8a8a'};border-radius:4px;background:#fff;color:#1f3fbf;font-size:20px;line-height:1;font-weight:700;font-family:'Segoe Script','Bradley Hand','Comic Sans MS',cursive">${on?'✓':''}</span>${l}</button>`; };
+  return `<div id="in-row-${i}" class="card" style="margin-bottom:8px;padding:10px 12px;${it.r==='F'?'border-color:#c0392b':''}"><div style="font-size:13px;margin-bottom:8px">${i+1}. ${EE(it.q)}</div><div style="display:flex;gap:6px">${b('P','Yes')}${b('F','No')}${b('N','N/A')}</div>${it.r?`<input type="text" id="in-note-${i}" value="${EE(it.n)}" placeholder="${it.r==='F'?'Remark - describe the defect (required)':'Remark (optional)'}" style="margin-top:8px" />`:''}</div>`;
 }
 function inSet(i,r){ inCollect(); _in.items[i].r=r; const row=document.getElementById('in-row-'+i); if(row) row.outerHTML=inRow(i); inCounter(); }
 function inAllPass(){ inCollect(); _in.items.forEach(it=>{ if(!it.r) it.r='P'; }); inRender(); }
-function inCounter(){ const el=document.getElementById('in-count'); if(!el||!_in) return; const done=_in.items.filter(x=>x.r).length, f=_in.items.filter(x=>x.r==='F').length; el.innerHTML=`${done}/${_in.items.length} answered${f?` · <span style="color:#c0392b;font-weight:700">${f} fail</span>`:''}`; }
+function inCounter(){ const el=document.getElementById('in-count'); if(!el||!_in) return; const done=_in.items.filter(x=>x.r).length, f=_in.items.filter(x=>x.r==='F').length; el.innerHTML=`${done}/${_in.items.length} answered${f?` · <span style="color:#c0392b;font-weight:700">${f} marked No</span>`:''}`; }
 function inSigNote(){ const el=document.getElementById('in-saved-wrap'); if(!el||!_in) return; const A=_in.assets; const o=A?tsFirstName(A.prepName):''; const t=tsFirstName(_in.inspector); const can=!!(A&&A.sig&&o&&t&&(t===o||t.startsWith(o)||o.startsWith(t))); el.innerHTML=can?`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:8px"><input type="checkbox" id="in-saved" ${_in.useSaved?'checked':''} onchange="_in.useSaved=this.checked" /> Use my saved project signature</label>`:''; }
 function inRender(){
   const e=eqList.find(x=>x.id===_in.eid); const third=_in.type==='third';
@@ -5534,14 +5536,14 @@ function inRender(){
   <div class="field-label">Inspection type</div><select id="in-type" onchange="inTypeChanged()" style="margin-bottom:10px">${Object.keys(EQ_TYPES).map(k=>`<option value="${k}" ${_in.type===k?'selected':''}>${EQ_TYPES[k]}</option>`).join('')}</select>
   <div style="display:flex;gap:10px"><div style="flex:1"><div class="field-label">Date</div><input type="date" id="in-date" value="${_in.date}" style="margin-bottom:10px" /></div></div>
   <div class="field-label">Inspector</div><input type="text" id="in-insp" value="${EE(_in.inspector)}" placeholder="Name of person inspecting" oninput="_in.inspector=this.value;inSigNote()" style="margin-bottom:10px" />
+  <div class="field-label">Inspector designation</div><input type="text" id="in-desig" value="${EE(_in.desig||'')}" placeholder="e.g. HSE Engineer" style="margin-bottom:10px" />
   ${third?`<div class="card" style="margin-bottom:12px"><div style="font-weight:700;margin-bottom:6px">Third-party certificate</div><div class="field-label">Certificate number</div><input type="text" id="in-cno" value="${EE(_in.cno||(e&&e.cert_no)||'')}" style="margin-bottom:8px" /><div class="field-label">Examined by (company)</div><input type="text" id="in-cby" value="${EE(_in.cby||(e&&e.cert_by)||'')}" style="margin-bottom:8px" /><div class="field-label">Certificate expiry date</div><input type="date" id="in-cexp" value="${EE(_in.cexp||'')}" /></div>`:''}
-  ${e?`<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px"><div style="font-weight:700">Checklist — ${EE(eqCat(e.category).l)}</div><button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="inAllPass()">Mark unanswered as Pass</button></div><div id="in-count" class="small" style="margin-bottom:8px"></div>${_in.items.map((_,i)=>inRow(i)).join('')}`:'<div class="card small">Choose the equipment to load its checklist.</div>'}
+  ${e?`<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px"><div style="font-weight:700">Checklist — ${EE(eqCat(e.category).l)}</div><button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="inAllPass()">Mark unanswered as Yes</button></div><div id="in-count" class="small" style="margin-bottom:8px"></div>${_in.items.map((_,i)=>inRow(i)).join('')}`:'<div class="card small">Choose the equipment to load its checklist.</div>'}
   ${e?`<div class="field-label" style="margin-top:6px">Comments / action required</div><textarea id="in-comm" rows="3" style="margin-bottom:10px">${EE(_in.comments)}</textarea>
   <div class="field-label">Photos (optional)</div><div id="in-photos" class="photo-grid" style="margin-bottom:8px"></div>
   <div style="display:flex;gap:8px;margin-bottom:12px"><label class="upload-chip">Upload from device <input type="file" accept="image/*" multiple style="display:none" onchange="inAddPhotos(this)" /></label><label class="upload-chip">Use camera <input type="file" accept="image/*" multiple capture="environment" style="display:none" onchange="inAddPhotos(this)" /></label></div>
   ${third?'':`<div class="field-label">Next inspection due</div><input type="date" id="in-next" value="${EE(_in.next)}" style="margin-bottom:10px" />`}
-  <div class="field-label">Operator / supervisor (optional)</div><input type="text" id="in-op" value="${EE(_in.operator)}" style="margin-bottom:10px" />
-  <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:12px"><input type="checkbox" id="in-tagout" ${_in.tagout?'checked':''} /> If any item fails, tag the equipment out of service</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:12px"><input type="checkbox" id="in-tagout" ${_in.tagout?'checked':''} /> If any item fails, tag the equipment out of service</label>
   <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:12px"><input type="checkbox" id="in-raise" ${_in.raise?'checked':''} /> If any item fails, raise a FLAGIT observation</label>
   <div class="field-label">Inspector signature</div><div id="in-saved-wrap"></div>
   <div style="border:1.5px dashed var(--border);border-radius:10px;background:#fff;margin-bottom:6px"><canvas id="in-cv" style="width:100%;height:150px;touch-action:none;display:block"></canvas></div>
@@ -5567,8 +5569,8 @@ async function inSave(){
   const fail=m=>{ err.textContent=m; err.style.display='block'; err.scrollIntoView({block:'center'}); };
   const e=eqList.find(x=>x.id===_in.eid); if(!e) return fail('Choose the equipment first.');
   if(!_in.inspector) return fail('Enter the inspector name.');
-  const un=_in.items.filter(x=>!x.r).length; if(un) return fail(un+' checklist item(s) not answered. Mark each Pass, Fail or N/A.');
-  const noNote=_in.items.findIndex(x=>x.r==='F'&&!x.n); if(noNote>=0) return fail('Describe the defect for item '+(noNote+1)+'.');
+  const un=_in.items.filter(x=>!x.r).length; if(un) return fail(un+' checklist item(s) not answered. Mark each Yes, No or N/A.');
+  const noNote=_in.items.findIndex(x=>x.r==='F'&&!x.n); if(noNote>=0) return fail('Add a remark for item '+(noNote+1)+' (answered No).');
   const third=_in.type==='third';
   if(third&&(!_in.cno||!_in.cexp)) return fail('Enter the certificate number and expiry date.');
   let sig='';
@@ -5586,8 +5588,9 @@ async function inSave(){
     }
     const result=_in.items.some(x=>x.r==='F')?'fail':'pass';
     const next=third?_in.cexp:(_in.next||null);
-    const row={project_id:currentProject.id,equipment_id:e.id,insp_type:_in.type,insp_date:_in.date,inspector_name:_in.inspector,result,items:_in.items.map(x=>({q:x.q,r:x.r,n:x.n||''})),comments:_in.comments||null,signature:sig,operator_name:_in.operator||null,next_due:next,cert_no:third?_in.cno:null,cert_by:third?_in.cby:null,cert_expiry:third?_in.cexp:null,photos,created_by:currentUser.id};
-    const ins=await db.from('equipment_inspections').insert(row).select('id').single();
+    const row={project_id:currentProject.id,equipment_id:e.id,insp_type:_in.type,insp_date:_in.date,inspector_name:_in.inspector,result,items:_in.items.map(x=>({q:x.q,r:x.r,n:x.n||''})),comments:_in.comments||null,signature:sig,inspector_title:_in.desig||null,next_due:next,cert_no:third?_in.cno:null,cert_by:third?_in.cby:null,cert_expiry:third?_in.cexp:null,photos,created_by:currentUser.id};
+    let ins=await db.from('equipment_inspections').insert(row).select('id').single();
+    if(ins.error&&/inspector_title/.test(ins.error.message||'')){ delete row.inspector_title; ins=await db.from('equipment_inspections').insert(row).select('id').single(); }
     if(ins.error) throw ins.error;
     const patch={};
     if(result==='fail'&&_in.tagout) patch.status='out_of_service';
@@ -5647,20 +5650,37 @@ async function eqInspPdf(iid){
     y+=3; need(14); const pass=h.result!=='fail';
     doc.setFillColor(pass?39:192,pass?174:57,pass?96:43); doc.roundedRect(14,y,182,11,2,2,'F'); doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(pass?'RESULT: PASS — fit for use':'RESULT: FAIL — remove from use until repaired and re-inspected',20,y+7.4); doc.setTextColor(30,30,30); y+=18;
     need(10); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('Checklist',14,y); y+=6;
-    doc.setFillColor(225,232,240); doc.rect(14,y-4.5,182,6.5,'F'); doc.setDrawColor(120,120,120); doc.setLineWidth(0.2); doc.rect(14,y-4.5,182,6.5,'S'); [22,146,162].forEach(x=>doc.line(x,y-4.5,x,y+2)); doc.setFontSize(9); doc.text('#',16,y); doc.text('Item',24,y); doc.text('Result',150,y); doc.text('Remarks',166,y); y+=5;
+    const GR=[120,120,120], BLUE=[24,52,196], X=[14,21,103,115,127,139,196];
+    const hline=yy=>{ doc.setDrawColor(...GR); doc.setLineWidth(0.2); doc.line(14,yy,196,yy); };
+    const vl=(y1,y2)=>{ doc.setDrawColor(...GR); doc.setLineWidth(0.2); X.forEach(x=>doc.line(x,y1,x,y2)); };
+    const thead=()=>{ doc.setFillColor(225,232,240); doc.rect(14,y-4.5,182,6.5,'F'); doc.setDrawColor(...GR); doc.setLineWidth(0.2); doc.rect(14,y-4.5,182,6.5,'S'); vl(y-4.5,y+2); doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(30,30,30); doc.text('#',16,y); doc.text('Item',23,y); doc.text('Yes',X[2]+4,y); doc.text('No',X[3]+5,y); doc.text('N/A',X[4]+3.5,y); doc.text('Remarks',X[5]+2,y); y+=5; };
+    thead();
+    const box=(cx,cy,on)=>{ doc.setDrawColor(70,70,70); doc.setLineWidth(0.35); doc.rect(cx-2.6,cy-2.6,5.2,5.2,'S'); if(on){ doc.setDrawColor(...BLUE); doc.setLineWidth(0.75); doc.setLineCap('round'); doc.setLineJoin('round'); doc.lines([[1.2,1.5],[3.2,-4.1]],cx-1.9,cy+0.5,[1,1],'S',false); doc.setLineCap('butt'); } };
     (h.items||[]).forEach((it,i)=>{
-      const q=doc.splitTextToSize(String(it.q||''),120); const rm=doc.splitTextToSize(String(it.n||''),30); const rh=Math.max(q.length,rm.length)*4.3+2.2; need(rh);
-      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(String(i+1),16,y); doc.text(q,24,y);
-      const col=it.r==='F'?[192,57,43]:(it.r==='P'?[39,174,96]:[120,120,120]); doc.setTextColor(...col); doc.setFont('helvetica','bold'); doc.text(it.r==='P'?'Pass':(it.r==='F'?'FAIL':'N/A'),150,y); doc.setTextColor(30,30,30); doc.setFont('helvetica','normal'); doc.text(rm,166,y);
-      y+=rh; doc.setDrawColor(120,120,120); doc.setLineWidth(0.2); doc.line(14,y-3.3,196,y-3.3); [14,22,146,162,196].forEach(x=>doc.line(x,y-3.3-rh,x,y-3.3));
+      const q=doc.splitTextToSize(String(it.q||''),78); const rm=doc.splitTextToSize(String(it.n||''),54); const rh=Math.max(q.length,rm.length,1.4)*4.3+2.4;
+      if(y+rh>280){ doc.addPage(); y=16; thead(); }
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(30,30,30); doc.text(String(i+1),16,y); doc.text(q,23,y); doc.text(rm,X[5]+2,y);
+      const cy=y-1.1; box((X[2]+X[3])/2,cy,it.r==='P'); box((X[3]+X[4])/2,cy,it.r==='F'); box((X[4]+X[5])/2,cy,it.r==='N');
+      y+=rh; hline(y-3.3); vl(y-3.3-rh,y-3.3);
     });
+    doc.setLineWidth(0.2);
     if(h.comments){ y+=3; need(16); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Comments / action required',14,y); y+=5.5; doc.setFont('helvetica','normal'); const cl=doc.splitTextToSize(h.comments,180); cl.forEach(l=>{ need(5); doc.text(l,14,y); y+=4.8; }); }
     const ph=(h.photos||[]).slice(0,6);
     if(ph.length){ y+=4; need(60); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Photos',14,y); y+=4;
       let col=0; for(const p of ph){ try{ const url=await getSignedUrl(p.path); const b64=url?await fetchImageAsBase64(url):null; if(!b64) continue; if(col===0) need(58); const x=14+col*92; doc.addImage(b64,tsImgFmt(b64),x,y,88,54,undefined,'FAST'); col++; if(col===2){ col=0; y+=58; } }catch(er){} }
       if(col===1) y+=58; }
-    need(50); y+=4; doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Inspector',14,y); doc.text('Operator / supervisor',112,y); doc.setFont('helvetica','normal'); doc.text(String(h.inspector_name||''),14,y+5.5); doc.text(String(h.operator_name||''),112,y+5.5);
-    doc.setDrawColor(150,150,150); doc.rect(14,y+9,84,30,'S'); doc.rect(112,y+9,84,30,'S'); try{ if(h.signature) doc.addImage(h.signature,tsImgFmt(h.signature),18,y+11,70,26); }catch(er){}
+    // sign-off: inspector (left) and approved by Safety Manager (right)
+    let SM={}; try{ const r=await db.from('project_settings').select('key,value').eq('project_id',currentProject.id).in('key',['sig_submitted_to','rpt_sub_name','rpt_sub_title','rpt_prep_title','rpt_prep_name']); (r.data||[]).forEach(x=>{SM[x.key]=x.value;}); if(SM.sig_submitted_to&&!SM.sig_submitted_to.startsWith('data:')) SM.sig_submitted_to=await fetchImageAsBase64(SM.sig_submitted_to)||''; }catch(er){ console.warn('approver',er); }
+    const o1=tsFirstName(SM.rpt_prep_name), t1=tsFirstName(h.inspector_name); const desig=h.inspector_title||((o1&&t1&&(t1===o1||t1.startsWith(o1)||o1.startsWith(t1)))?(SM.rpt_prep_title||''):'');
+    need(58); y+=4;
+    doc.setTextColor(30,30,30); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Inspected by',14,y); doc.text('Approved by Safety Manager',112,y);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+    doc.text('Name: '+String(h.inspector_name||''),14,y+5.5); doc.text('Designation: '+String(desig||''),14,y+10.5); doc.text('Date: '+tsFmtDate(h.insp_date),14,y+15.5);
+    doc.text('Name: '+String(SM.rpt_sub_name||''),112,y+5.5); doc.text('Designation: Safety Manager',112,y+10.5); doc.text('Date: '+tsFmtDate(h.insp_date),112,y+15.5);
+    doc.setDrawColor(150,150,150); doc.setLineWidth(0.3); doc.rect(14,y+19,84,28,'S'); doc.rect(112,y+19,84,28,'S');
+    try{ if(h.signature) doc.addImage(h.signature,tsImgFmt(h.signature),18,y+20.5,70,25); }catch(er){}
+    try{ if(SM.sig_submitted_to) doc.addImage(SM.sig_submitted_to,tsImgFmt(SM.sig_submitted_to),116,y+20.5,70,25); }catch(er){}
+    doc.setFontSize(7.5); doc.setTextColor(140,140,140); doc.text('Signature',16,y+50); doc.text('Signature',114,y+50);
     doc.setFontSize(8); doc.setTextColor(140,140,140); const pc=doc.getNumberOfPages(); for(let p=1;p<=pc;p++){ doc.setPage(p); doc.text('Generated by FLAGIT InspectIT  |  '+new Date().toLocaleDateString('en-GB')+'  |  Page '+p+' of '+pc,14,291); }
     doc.save(`Inspection_${eqSafe(e.tag_no||e.name)}_${String(h.insp_date).slice(0,10)}.pdf`);
   }catch(ex){ console.error(ex); alert('Could not build the report: '+ex.message); }
