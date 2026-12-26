@@ -5647,12 +5647,12 @@ async function eqInspPdf(iid){
     y+=3; need(14); const pass=h.result!=='fail';
     doc.setFillColor(pass?39:192,pass?174:57,pass?96:43); doc.roundedRect(14,y,182,11,2,2,'F'); doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(pass?'RESULT: PASS — fit for use':'RESULT: FAIL — remove from use until repaired and re-inspected',20,y+7.4); doc.setTextColor(30,30,30); y+=18;
     need(10); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('Checklist',14,y); y+=6;
-    doc.setFillColor(235,235,235); doc.rect(14,y-4.5,182,6.5,'F'); doc.setFontSize(9); doc.text('#',16,y); doc.text('Item',24,y); doc.text('Result',150,y); doc.text('Remarks',166,y); y+=5;
+    doc.setFillColor(225,232,240); doc.rect(14,y-4.5,182,6.5,'F'); doc.setDrawColor(120,120,120); doc.setLineWidth(0.2); doc.rect(14,y-4.5,182,6.5,'S'); [22,146,162].forEach(x=>doc.line(x,y-4.5,x,y+2)); doc.setFontSize(9); doc.text('#',16,y); doc.text('Item',24,y); doc.text('Result',150,y); doc.text('Remarks',166,y); y+=5;
     (h.items||[]).forEach((it,i)=>{
       const q=doc.splitTextToSize(String(it.q||''),120); const rm=doc.splitTextToSize(String(it.n||''),30); const rh=Math.max(q.length,rm.length)*4.3+2.2; need(rh);
       doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(String(i+1),16,y); doc.text(q,24,y);
       const col=it.r==='F'?[192,57,43]:(it.r==='P'?[39,174,96]:[120,120,120]); doc.setTextColor(...col); doc.setFont('helvetica','bold'); doc.text(it.r==='P'?'Pass':(it.r==='F'?'FAIL':'N/A'),150,y); doc.setTextColor(30,30,30); doc.setFont('helvetica','normal'); doc.text(rm,166,y);
-      y+=rh; doc.setDrawColor(235,235,235); doc.line(14,y-3.3,196,y-3.3);
+      y+=rh; doc.setDrawColor(120,120,120); doc.setLineWidth(0.2); doc.line(14,y-3.3,196,y-3.3); [14,22,146,162,196].forEach(x=>doc.line(x,y-3.3-rh,x,y-3.3));
     });
     if(h.comments){ y+=3; need(16); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Comments / action required',14,y); y+=5.5; doc.setFont('helvetica','normal'); const cl=doc.splitTextToSize(h.comments,180); cl.forEach(l=>{ need(5); doc.text(l,14,y); y+=4.8; }); }
     const ph=(h.photos||[]).slice(0,6);
@@ -5679,7 +5679,7 @@ async function eqRegisterPdf(){
     doc.setTextColor(30,30,30); doc.setFont('helvetica','bold'); doc.setFontSize(10);
     doc.text(`Date: ${tsFmtDate(eqToday())}     Total: ${rows.length}     OK: ${n('ok')}     Overdue: ${n('overdue')}     Defective: ${n('defective')}     Not inspected: ${n('never')}     Certificate issues: ${certBad}`,12,30);
     const cols=[['Tag',12,24],['Equipment',36,58],['Type',94,34],['Serial no.',128,30],['Location',158,30],['Status',188,32],['Last inspected',220,26],['Next due',246,22],['Cert expiry',268,22]];
-    let y=38; const head=()=>{ doc.setFillColor(235,235,235); doc.rect(12,y-4.5,278,6.5,'F'); doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(30,30,30); cols.forEach(c=>doc.text(c[0],c[1]+1,y)); y+=5; };
+    let y=38; const GRID=[120,120,120]; const vlines=(y1,y2)=>{ doc.setDrawColor(...GRID); doc.setLineWidth(0.2); cols.forEach(c=>doc.line(c[1],y1,c[1],y2)); doc.line(290,y1,290,y2); }; const head=()=>{ doc.setFillColor(225,232,240); doc.rect(12,y-4.5,278,6.5,'F'); doc.setDrawColor(...GRID); doc.setLineWidth(0.2); doc.rect(12,y-4.5,278,6.5,'S'); vlines(y-4.5,y+2); doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(30,30,30); cols.forEach(c=>doc.text(c[0],c[1]+1,y)); y+=5; };
     head();
     const fd=d=>d?new Date(String(d).slice(0,10)+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'-';
     EQ_GROUPS.forEach(g=>{
@@ -5692,7 +5692,7 @@ async function eqRegisterPdf(){
         if(y+rh>200){ doc.addPage(); y=14; head(); }
         doc.setFont('helvetica','normal'); doc.setFontSize(8.2);
         wrapped.forEach((w,i)=>{ if(i===5){ const hex=s.color.replace('#',''); doc.setTextColor(parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)); doc.setFont('helvetica','bold'); } else if(i===8&&s.cert&&s.cert.s!=='valid'){ doc.setTextColor(192,57,43); doc.setFont('helvetica','bold'); } else { doc.setTextColor(30,30,30); doc.setFont('helvetica','normal'); } doc.text(w,cols[i][1]+1,y); });
-        y+=rh; doc.setDrawColor(230,230,230); doc.line(12,y-2.8,290,y-2.8);
+        y+=rh; doc.setDrawColor(...GRID); doc.setLineWidth(0.2); doc.line(12,y-2.8,290,y-2.8); vlines(y-2.8-rh,y-2.8);
       });
       y+=2;
     });
