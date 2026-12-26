@@ -5330,7 +5330,8 @@ const EQ_CATS={
 };
 const EQ_GROUPS=['Access','Hand & power tools','Plant & vehicles','Lifting gear','Electrical & power','Fire safety','Other'];
 const EQ_TYPES={preuse:'Pre-use (daily)',weekly:'Weekly',monthly:'Monthly',periodic:'Periodic / routine',third:'Third-party / external'};
-const CK_THIRD=['Examination certificate sighted and matches this equipment (ID / serial)','Identification and rating (WLL / SWL / capacity) marked and legible','Examiner’s result satisfactory — fit for use','Any defects raised by the examiner have been closed out'];
+const CK_VERIFY=['Serial / ID on the machine matches the certificate','Physically inspected by us (not certificate only)'];
+const CK_THIRD=['Examination certificate sighted for this equipment','Identification and rating (WLL / SWL / capacity) marked and legible','Examiner’s result satisfactory — fit for use','Any defects raised by the examiner have been closed out'];
 let eqList=[], eqInsp=[], eqLoaded=false, eqErr='', eqView='register', eqQ='', eqFilt='all', _in=null, _inPad=null;
 const EE=v=>esc(String(v==null?'':v));
 function eqToday(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -5475,9 +5476,10 @@ function eqProfile(id){
   const e=eqList.find(x=>x.id===id); if(!e) return; const s=eqStatus(e);
   const hist=eqInsp.filter(i=>i.equipment_id===id).sort((a,b)=>String(b.insp_date).localeCompare(String(a.insp_date)));
   const row=(k,v)=>v?`<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:13px"><div style="width:120px;color:var(--text2)">${k}</div><div style="flex:1">${EE(v)}</div></div>`:'';
+   const lt=hist.find(h=>h.insp_type==='third'&&(h.items||[]).some(x=>x.v)); const yn=r=>r==='P'?'Yes':(r==='F'?'No':'N/A'); const ver=lt?(lt.items||[]).filter(x=>x.v).map(x=>(/serial/i.test(x.q)?'Serial matches certificate: ':'Physically inspected by us: ')+yn(x.r)).join('  |  '):'';
   inOverlay(`<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px"><div><div style="font-weight:700;font-size:18px">${EE(e.name)}</div><div class="small">${EE(eqCat(e.category).l)} ${e.tag_no?' · '+EE(e.tag_no):''}</div></div><button class="btn btn-ghost" style="padding:6px 12px" onclick="inCloseKeep()">✕ Close</button></div>
   <div style="margin-bottom:10px">${eqPill(s.label,s.color)}${s.due&&s.st!=='defective'?`<span class="small">Next due ${EE(tsFmtDate(s.due))}</span>`:''} ${eqCertPill(s.cert)}</div>
-  <div class="card" style="margin-bottom:10px;padding:6px 12px">${row('Make / model',e.make_model)}${row('Serial no.',e.serial_no)}${row('Owner / supplier',e.owner)}${row('Location',e.location)}${row('Capacity / SWL',e.capacity)}${row('Certificate no.',e.cert_no)}${row('Examined by',e.cert_by)}${row('Cert expiry',e.cert_expiry?tsFmtDate(e.cert_expiry):'')}${row('Notes',e.notes)}</div>
+  <div class="card" style="margin-bottom:10px;padding:6px 12px">${row('Make / model',e.make_model)}${row('Serial no.',e.serial_no)}${row('Owner / supplier',e.owner)}${row('Location',e.location)}${row('Capacity / SWL',e.capacity)}${row('Certificate no.',e.cert_no)}${row('Examined by',e.cert_by)}${row('Cert expiry',e.cert_expiry?tsFmtDate(e.cert_expiry):'')}${row('Verification',ver)}${row('Notes',e.notes)}</div>
   <button class="btn btn-brand" style="width:100%;padding:13px;margin-bottom:8px" onclick="inStart('${e.id}')">🔍 Inspect this item</button>
   <div style="display:flex;gap:8px;margin-bottom:14px"><button class="btn btn-ghost" style="flex:1;padding:10px" onclick="eqAddForm('${e.id}')">Edit</button>${e.status==='removed'?`<button class="btn btn-ghost" style="flex:1;padding:10px" onclick="eqSetStatus('${e.id}','in_service')">Return to site</button>`:`<button class="btn btn-ghost" style="flex:1;padding:10px" onclick="eqSetStatus('${e.id}','removed')">Remove from site</button>`}${e.status==='out_of_service'?`<button class="btn btn-ghost" style="flex:1;padding:10px" onclick="eqSetStatus('${e.id}','in_service')">Return to service</button>`:''}</div>
   <div style="font-weight:700;margin-bottom:6px">Inspection history (${hist.length})</div>
@@ -5489,7 +5491,7 @@ async function eqInspDel(iid,eid){ if(!confirm('Delete this inspection record? T
 async function eqDelete(id){ if(!confirm('Delete this equipment and ALL its inspection records? This cannot be undone.')) return; await db.from('equipment_inspections').delete().eq('equipment_id',id); const {error}=await db.from('equipment').delete().eq('id',id); if(error){ alert(error.message); return; } await loadInspectData(); inCloseKeep(); renderContent(); }
 
 // ── Inspection flow ─────────────────────────────────────────
-function inItemsFor(e,type){ const list=type==='third'?CK_THIRD:eqCat(e.category).k; return list.map(q=>({q,r:'',n:''})); }
+function inItemsFor(e,type){ const list=type==='third'?CK_THIRD:eqCat(e.category).k; const base=list.map(q=>({q,r:'',n:''})); return type==='third'?base.concat(CK_VERIFY.map(q=>({q,r:'',n:'',v:true}))):base; }
 async function inStart(eid){
   const e=eid?eqList.find(x=>x.id===eid):null;
   _in={eid:eid||'',type:(e&&eqCat(e.category).g==='Lifting gear')?'monthly':'preuse',date:eqToday(),inspector:(typeof tsTrainerDefault==='function'?tsTrainerDefault().split(',')[0]:''),items:e?inItemsFor(e,'preuse'):[],comments:'',photos:[],cno:'',cby:'',cexp:'',next:'',desig:'',tagout:true,raise:true,useSaved:false,assets:null};
@@ -5520,11 +5522,11 @@ function inTypeChanged(){ inCollect(); const e=eqList.find(x=>x.id===_in.eid); i
 function inRow(i){
   const it=_in.items[i];
   const b=(r,l)=>{ const on=it.r===r; return `<button type="button" onclick="inSet(${i},'${r}')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 0;font-size:13px;font-weight:600;border:1px solid ${on?'#1f3fbf':'var(--border)'};background:${on?'rgba(31,63,191,.07)':'transparent'};color:var(--text);border-radius:8px"><span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.6px solid ${on?'#1f3fbf':'#8a8a8a'};border-radius:4px;background:#fff;color:#1f3fbf;font-size:20px;line-height:1;font-weight:700;font-family:'Segoe Script','Bradley Hand','Comic Sans MS',cursive">${on?'✓':''}</span>${l}</button>`; };
-  return `<div id="in-row-${i}" class="card" style="margin-bottom:8px;padding:10px 12px;${it.r==='F'?'border-color:#c0392b':''}"><div style="font-size:13px;margin-bottom:8px">${i+1}. ${EE(it.q)}</div><div style="display:flex;gap:6px">${b('P','Yes')}${b('F','No')}${b('N','N/A')}</div>${it.r?`<input type="text" id="in-note-${i}" value="${EE(it.n)}" placeholder="${it.r==='F'?'Remark - describe the defect (required)':'Remark (optional)'}" style="margin-top:8px" />`:''}</div>`;
+  return `<div id="in-row-${i}" class="card" style="margin-bottom:8px;padding:10px 12px;${it.r==='F'&&!it.v?'border-color:#c0392b':''}"><div style="font-size:13px;margin-bottom:8px">${i+1}. ${EE(it.q)}${it.v?' <span class="small" style="color:#1f3fbf">(verification)</span>':''}</div><div style="display:flex;gap:6px">${b('P','Yes')}${b('F','No')}${b('N','N/A')}</div>${it.r?`<input type="text" id="in-note-${i}" value="${EE(it.n)}" placeholder="${it.r==='F'&&!it.v?'Remark - describe the defect (required)':'Remark (optional)'}" style="margin-top:8px" />`:''}</div>`;
 }
 function inSet(i,r){ inCollect(); _in.items[i].r=r; const row=document.getElementById('in-row-'+i); if(row) row.outerHTML=inRow(i); inCounter(); }
 function inAllPass(){ inCollect(); _in.items.forEach(it=>{ if(!it.r) it.r='P'; }); inRender(); }
-function inCounter(){ const el=document.getElementById('in-count'); if(!el||!_in) return; const done=_in.items.filter(x=>x.r).length, f=_in.items.filter(x=>x.r==='F').length; el.innerHTML=`${done}/${_in.items.length} answered${f?` · <span style="color:#c0392b;font-weight:700">${f} marked No</span>`:''}`; }
+function inCounter(){ const el=document.getElementById('in-count'); if(!el||!_in) return; const done=_in.items.filter(x=>x.r).length, f=_in.items.filter(x=>x.r==='F'&&!x.v).length; el.innerHTML=`${done}/${_in.items.length} answered${f?` · <span style="color:#c0392b;font-weight:700">${f} marked No</span>`:''}`; }
 function inSigNote(){ const el=document.getElementById('in-saved-wrap'); if(!el||!_in) return; const A=_in.assets; const o=A?tsFirstName(A.prepName):''; const t=tsFirstName(_in.inspector); const can=!!(A&&A.sig&&o&&t&&(t===o||t.startsWith(o)||o.startsWith(t))); el.innerHTML=can?`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:8px"><input type="checkbox" id="in-saved" ${_in.useSaved?'checked':''} onchange="_in.useSaved=this.checked" /> Use my saved project signature</label>`:''; }
 function inRender(){
   const e=eqList.find(x=>x.id===_in.eid); const third=_in.type==='third';
@@ -5570,7 +5572,7 @@ async function inSave(){
   const e=eqList.find(x=>x.id===_in.eid); if(!e) return fail('Choose the equipment first.');
   if(!_in.inspector) return fail('Enter the inspector name.');
   const un=_in.items.filter(x=>!x.r).length; if(un) return fail(un+' checklist item(s) not answered. Mark each Yes, No or N/A.');
-  const noNote=_in.items.findIndex(x=>x.r==='F'&&!x.n); if(noNote>=0) return fail('Add a remark for item '+(noNote+1)+' (answered No).');
+  const noNote=_in.items.findIndex(x=>x.r==='F'&&!x.n&&!x.v); if(noNote>=0) return fail('Add a remark for item '+(noNote+1)+' (answered No).');
   const third=_in.type==='third';
   if(third&&(!_in.cno||!_in.cexp)) return fail('Enter the certificate number and expiry date.');
   let sig='';
@@ -5586,9 +5588,9 @@ async function inSave(){
       if(up.error) throw new Error('Photo upload failed: '+up.error.message);
       photos.push({path,name:f.name});
     }
-    const result=_in.items.some(x=>x.r==='F')?'fail':'pass';
+    const result=_in.items.some(x=>x.r==='F'&&!x.v)?'fail':'pass';
     const next=third?_in.cexp:(_in.next||null);
-    const row={project_id:currentProject.id,equipment_id:e.id,insp_type:_in.type,insp_date:_in.date,inspector_name:_in.inspector,result,items:_in.items.map(x=>({q:x.q,r:x.r,n:x.n||''})),comments:_in.comments||null,signature:sig,inspector_title:_in.desig||null,next_due:next,cert_no:third?_in.cno:null,cert_by:third?_in.cby:null,cert_expiry:third?_in.cexp:null,photos,created_by:currentUser.id};
+    const row={project_id:currentProject.id,equipment_id:e.id,insp_type:_in.type,insp_date:_in.date,inspector_name:_in.inspector,result,items:_in.items.map(x=>x.v?({q:x.q,r:x.r,n:x.n||'',v:true}):({q:x.q,r:x.r,n:x.n||''})),comments:_in.comments||null,signature:sig,inspector_title:_in.desig||null,next_due:next,cert_no:third?_in.cno:null,cert_by:third?_in.cby:null,cert_expiry:third?_in.cexp:null,photos,created_by:currentUser.id};
     let ins=await db.from('equipment_inspections').insert(row).select('id').single();
     if(ins.error&&/inspector_title/.test(ins.error.message||'')){ delete row.inspector_title; ins=await db.from('equipment_inspections').insert(row).select('id').single(); }
     if(ins.error) throw ins.error;
@@ -5617,7 +5619,7 @@ async function inSave(){
 const EQ_HAZ={ladder:'B',drill:'G',grinder:'G',breaker:'G',corer:'G',tool:'G',excavator:'D',loader:'D',tipper:'D',tanker:'D',plant:'D',generator:'F',lead:'F',extinguisher:'H',chain:'C',wire:'C',web:'C',accessory:'C',hoist:'C'};
 async function inRaiseObservation(e,row,inspId,photos){
   const high=['Lifting gear','Plant & vehicles'].includes(eqCat(e.category).g);
-  const fails=row.items.filter(x=>x.r==='F').map((x,i)=>`${i+1}. ${x.q}${x.n?' — '+x.n:''}`).join('\n');
+  const fails=row.items.filter(x=>x.r==='F'&&!x.v).map((x,i)=>`${i+1}. ${x.q}${x.n?' — '+x.n:''}`).join('\n');
   const desc=`Equipment inspection failure: ${e.name}${e.tag_no?' ('+e.tag_no+')':''} failed its ${EQ_TYPES[row.insp_type]||row.insp_type} inspection on ${tsFmtDate(row.insp_date)}.\nDefects found:\n${fails}${row.comments?'\nComments: '+row.comments:''}`;
   const payload={project_id:currentProject.id,category:'Unsafe Condition',location:e.location||currentProject.name||'Site',severity:high?'High':'Medium',hazard_codes:EQ_HAZ[e.category]||'',responsible_person:'',timeframe:eqAddDays(row.insp_date,high?0:1),is_ncr:false,description:desc,recommendation:'Keep the equipment out of use until it is repaired or replaced, then re-inspect it and record the result in InspectIT before it returns to work.',reporter_name:currentProject.full_name||currentUser.email,created_by:currentUser.id,updated_at:new Date().toISOString(),status:'Open',ncr_ref:null};
   const {data,error}=await db.from('observations').insert(payload).select('id').single();
